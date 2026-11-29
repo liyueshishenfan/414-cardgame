@@ -9,7 +9,7 @@ const NEXT_SEAT = (seat) => (seat + 1) % 4;
 // 等级序列：3..14 对应 3,4,5,6,7,8,9,10,J,Q,K,A
 const LEVEL_MIN = 3;
 const LEVEL_MAX = 14;
-const CHA_WINDOW = 12000;  // 差的有效窗口：出牌后 12 秒
+const CHA_WINDOW = 15000;  // 差的有效窗口：出牌后 15 秒
 
 function levelName(v) {
   return { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[v] || String(v);
@@ -575,11 +575,9 @@ class Room {
         this.settleRound();
         return { ok: true, roundEnd: true };
       }
-      // 第一个人出完 → 进入给风
-      if (this.finishOrder.length === 1) {
-        const started = this.startGiveWind(p.seat);
-        if (started) return { ok: true, giveWind: true };
-      }
+      // 每有一个人出完 → 都给风
+      const started = this.startGiveWind(p.seat);
+      if (started) return { ok: true, giveWind: true };
     }
 
     this.advanceTurn();
@@ -733,7 +731,7 @@ class Room {
           this.settleRound();
           return true;
         }
-        if (this.finishOrder.length === 1 && this.startGiveWind(p.seat)) {
+        if (this.startGiveWind(p.seat)) {
           return true;
         }
       }
@@ -750,7 +748,9 @@ class Room {
       s => !this.finishOrder.includes(s) && !this.outSeats.has(s)
     );
     const mateSeat = this.mateOf(triggerSeat);
-    if (activeSeats.length !== 3 || !activeSeats.includes(mateSeat)) return false;
+    // 每有一人出完就给风，不管出完的人队友在不在场
+    // 剩下至少 2 人才能进入「同时选择」
+    if (activeSeats.length < 2) return false;
 
     const trigger = this.getBySeat(triggerSeat);
     this.phase = 'GIVE_WIND';
