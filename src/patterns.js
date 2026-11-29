@@ -158,18 +158,26 @@ function canBeat(play, last) {
   if (!play) return false;
   if (!last) return true;
 
-  // 普通牌型：单张、对子、顺子、连对（连对不是炸弹，只能管连对）
-  const NORMAL = [PATTERN.SINGLE, PATTERN.PAIR, PATTERN.STRAIGHT, PATTERN.STRAIGHT_PAIR];
+  // 连对是「二级顺子」：强度在三张炸弹之上、四张炸弹之下
+  if (last.pattern === PATTERN.STRAIGHT_PAIR) {
+    if (play.pattern === PATTERN.STRAIGHT_PAIR) {
+      return play.length === last.length && play.mainValue === last.mainValue + 1;
+    }
+    return WEIGHT[play.pattern] > WEIGHT[PATTERN.STRAIGHT_PAIR];
+  }
+  if (play.pattern === PATTERN.STRAIGHT_PAIR) {
+    // 连对只管连对，不拿去管别的牌
+    return false;
+  }
+
+  // 普通牌型：单张、对子、一级顺子
+  const NORMAL = [PATTERN.SINGLE, PATTERN.PAIR, PATTERN.STRAIGHT];
   const pNormal = NORMAL.includes(play.pattern);
   const lNormal = NORMAL.includes(last.pattern);
 
-  // 对方是炸弹，我出普通牌 → 管不上
   if (!lNormal && pNormal) return false;
-
-  // 我出炸弹，对方是普通牌 → 随便管
   if (lNormal && !pNormal) return true;
 
-  // 都是普通牌型：必须同牌型、同张数，才能比
   if (pNormal && lNormal) {
     if (play.pattern !== last.pattern) return false;
     if (play.length !== last.length) return false;
@@ -181,13 +189,13 @@ function canBeat(play, last) {
       if (pv >= 15) return true;
       return pv === lv + 1;
     }
-    if (play.pattern === PATTERN.STRAIGHT || play.pattern === PATTERN.STRAIGHT_PAIR) {
+    if (play.pattern === PATTERN.STRAIGHT) {
       return play.mainValue === last.mainValue + 1;
     }
     return false;
   }
 
-  // 都是炸弹：比权重
+  // 都是炸弹 / 特殊牌型：比权重
   const wp = WEIGHT[play.pattern];
   const wl = WEIGHT[last.pattern];
   if (wp !== wl) return wp > wl;
