@@ -1134,12 +1134,16 @@ class Room {
     }
 
     // ---------- 输方 ----------
+    // 降级回退（A→J、J→3）不换场：下一局接着打输方自己降下来的那个等级
+    let keepFieldTeam = null;
     if (loseAfter === 14) {
       loseAfter = 11; loseStage = 'J_FALLBACK';
-      note += '；对方从 A 退到 J';
+      keepFieldTeam = loseTeam;
+      note += '；对方从 A 退到 J，下一局打他们的 J';
     } else if (loseAfter === 11) {
       loseAfter = 3; loseStage = 'THREE_SPECIAL';
-      note += '；对方从 J 退到 3';
+      keepFieldTeam = loseTeam;
+      note += '；对方从 J 退到 3，下一局打他们的 3';
     } else if (loseStage === 'THREE_SPECIAL') {
       loseStage = 'DEAD';
       note += '；对方钉死在 3';
@@ -1174,7 +1178,14 @@ class Room {
       this.phase = 'GAME_OVER';
     } else {
       this.phase = 'ROUND_END';
-      this.dealerSeat = first; // 谁第一个出完，下一局打谁的场
+      if (keepFieldTeam !== null) {
+        // 不换场：让输方的人坐庄，打他们降下来的等级
+        const s = this.finishOrder.find(x => this.teamOf(x) === keepFieldTeam);
+        const fallback = this.players.find(p => this.teamOf(p.seat) === keepFieldTeam);
+        this.dealerSeat = s !== undefined ? s : (fallback ? fallback.seat : first);
+      } else {
+        this.dealerSeat = first; // 其余情况：谁第一个出完打谁的场
+      }
     }
   }
 
