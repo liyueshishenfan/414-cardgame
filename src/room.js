@@ -876,7 +876,7 @@ class Room {
     };
 
     // 1. 对手用差，优先级最高
-    const chaOpp = oppSeats.find(s => choices[s].action === 'cha');
+    const chaOpp = oppSeats.find(s => choices[s] && choices[s].action === 'cha');
     if (chaOpp) {
       reveal.result = `${this.getBySeat(chaOpp).name} 用差拦截成功`;
       this.lastReveal = reveal;
@@ -886,7 +886,7 @@ class Room {
     }
 
     // 2. 队友管住，优先给队友
-    if (choices[mateSeat].action === 'play') {
+    if (choices[mateSeat] && choices[mateSeat].action === 'play') {
       reveal.result = '队友接住了风，接着往下打';
       this.lastReveal = reveal;
       this.lastWindFx = { from: triggerSeat, to: mateSeat, at: Date.now() };
@@ -896,7 +896,7 @@ class Room {
     }
 
     // 3. 对手管住
-    const oppPlays = oppSeats.filter(s => choices[s].action === 'play');
+    const oppPlays = oppSeats.filter(s => choices[s] && choices[s].action === 'play');
     if (oppPlays.length === 1) {
       reveal.result = `${this.getBySeat(oppPlays[0]).name} 拦截成功`;
       this.lastReveal = reveal;
