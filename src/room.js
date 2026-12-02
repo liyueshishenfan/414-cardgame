@@ -229,9 +229,7 @@ class Room {
       to: targetSeat, toName: t.name,
       type: kind, at: Date.now(),
     };
-    this.addLog(kind === 'egg'
-      ? `${p.name} 朝 ${t.name} 扔了个鸡蛋`
-      : `${p.name} 给 ${t.name} 点了个赞`);
+    // 扔鸡蛋、点赞只做特效，不写进牌局记录
     this.seq++;
     return { ok: true };
   }
