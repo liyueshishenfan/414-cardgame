@@ -659,6 +659,7 @@ $('btnExit').addEventListener('click', () => {
 
 /* ---------------- 给风 ---------------- */
 let revealShownAt = 0;
+let lastWindKey = 0;
 let windTick = null;
 
 function renderWind() {
@@ -717,14 +718,22 @@ function renderWind() {
 
   // 给风选择
   const trigger = state.players.find(p => p.seat === gw.triggerSeat);
+  const teamOfSeat = (s) => (state.teamMap && state.teamMap[s] !== undefined)
+    ? state.teamMap[s]
+    : (s % 2);
+  const triggerTeam = teamOfSeat(gw.triggerSeat);
+  const mateSeat = [0, 1, 2, 3].find(s => s !== gw.triggerSeat && teamOfSeat(s) === triggerTeam);
+  const mateP = state.players.find(p => p.seat === mateSeat);
+  const mateName = mateP ? mateP.name : '队友';
+
   $('windTitle').textContent = '给 风';
-  $('windSub').textContent = `${trigger ? trigger.name : '?'} 出完了，三个人同时决定管不管`;
+  $('windSub').textContent = `${trigger ? trigger.name : '?'} 出完了，风给 ${mateName}；${gw.seats.length} 个人同时决定管不管`;
   $('windTarget').innerHTML = '';
   for (const c of gw.targetCards) $('windTarget').appendChild(makeCard(c, true));
 
   $('windList').innerHTML = gw.seats.map(s => {
     const p = state.players.find(x => x.seat === s);
-    const isMate = (s % 2) === (gw.triggerSeat % 2);
+    const isMate = teamOfSeat(s) === triggerTeam;
     const done = gw.submitted.includes(s);
     return `<div class="wind-item">
       <div class="who">${escapeHtml(p ? p.name : '?')}
@@ -737,6 +746,12 @@ function renderWind() {
   const meIn = gw.seats.includes(state.mySeat);
   const chosen = !!gw.myChoice;
   $('windChoose').hidden = true;
+
+  // 每次新的给风提醒一下，免得漏看
+  if (gw.endsAt !== lastWindKey) {
+    lastWindKey = gw.endsAt;
+    if (meIn) toast('给风：你可以管，也可以不管', 2200);
+  }
 
   if (meIn && !chosen) {
     $('windActions').hidden = false;
