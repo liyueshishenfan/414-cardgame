@@ -324,7 +324,24 @@ class Room {
 
   // 逢 3、J、A 必打：必须打完所有名次，立棍也不能提前结算
   // 这局该不该结束了：三人出完，或者同一队两人都出完（胜负已定）
+  // 场上还能打的人
+  aliveSeats() {
+    return [0, 1, 2, 3].filter(
+      s => !this.finishOrder.includes(s) && !this.outSeats.has(s)
+    );
+  }
+
+  // 还能打的人全属于同一队 → 名次已经定了，再打也没意义
+  allAliveSameTeam() {
+    const alive = this.aliveSeats();
+    if (alive.length <= 1) return true;
+    const t = this.teamOf(alive[0]);
+    return alive.every(s => this.teamOf(s) === t);
+  }
+
   canSettle() {
+    // 剩下的人都是同一队：名次已定，直接结束
+    if (this.allAliveSameTeam()) return true;
     const activeCount = 4 - this.outSeats.size;
     if (this.finishOrder.length >= activeCount - 1) return true;
     const t0 = this.finishOrder.filter(s => this.teamOf(s) === 0).length;
@@ -561,9 +578,10 @@ class Room {
       this.addLog(`${p.name} 出完了（第 ${this.finishOrder.length} 名）`);
       // 立棍者第一个出完
       if (this.stickMode === 'SOLO' && p.seat === this.stickSeats[0]) {
-        if (this.isMustFinish()) {
-          // 必打局：立棍归立棍，但名次得排完，剩下两人继续争第三
-          this.addLog(`这是必打局（打 ${levelName(this.currentLevel)}），${p.name} 虽已立棍出完，剩下两位继续争第三`);
+        // 剩下的人全是同一队：名次已定（他第一，对面二、三），不用再打
+        if (!this.allAliveSameTeam() && this.isMustFinish()) {
+          // 必打局，且剩下的分属两队：名次还没排完，继续
+          this.addLog(`这是必打局（打 ${levelName(this.currentLevel)}），${p.name} 已立棍出完，剩下的分属两队，继续争名次`);
           this.advanceTurn();
           return { ok: true, continued: true };
         }
@@ -719,8 +737,8 @@ class Room {
         this.finishOrder.push(p.seat);
         this.addLog(`${p.name} 出完了（第 ${this.finishOrder.length} 名）`);
         if (this.stickMode === 'SOLO' && p.seat === this.stickSeats[0]) {
-          if (this.isMustFinish()) {
-            this.addLog(`必打局，${p.name} 立棍出完，剩下两人继续争第三`);
+          if (!this.allAliveSameTeam() && this.isMustFinish()) {
+            this.addLog(`必打局，${p.name} 立棍出完，剩下的分属两队，继续争名次`);
             this.advanceTurn();
             return true;
           }
