@@ -243,6 +243,47 @@ class Room {
   }
 
   // ---------- 开局 ----------
+  // 一个人自己退出：只把他移走，剩下的人留在房间里
+  quitRoom(playerId) {
+    const p = this.getPlayer(playerId);
+    if (!p) return { ok: false, msg: '玩家不存在' };
+
+    const name = p.name;
+    this.kickPlayer(playerId);
+
+    // 有人在打牌时走了 → 这局作废，回到等待，剩下的人重新准备
+    if (this.phase !== 'WAITING') {
+      this.phase = 'WAITING';
+      for (const x of this.players) {
+        x.hand = [];
+        x.out = false;
+        x.ready = false;
+      }
+      this.lastPlay = null;
+      this.trickHistory = [];
+      this.giveWind = null;
+      this.chooseState = null;
+      this.finishOrder = [];
+      this.passed.clear();
+      this.declare = null;
+      this.stickMode = null;
+      this.stickSeats = [];
+      this.stickRequests = [];
+      this.lastReveal = null;
+      this.cutIndex = 0;
+      this.cutSeat = null;
+      this.lastWindFx = null;
+      if (this.gwTimer) { clearTimeout(this.gwTimer); this.gwTimer = null; }
+      if (this.declareTimer) { clearTimeout(this.declareTimer); this.declareTimer = null; }
+      if (this.cutTimer) { clearTimeout(this.cutTimer); this.cutTimer = null; }
+      this.addLog(`${name} 离开了，这局作废`);
+    } else {
+      this.addLog(`${name} 离开了房间`);
+    }
+    this.seq++;
+    return { ok: true, name, empty: this.players.length === 0 };
+  }
+
   // 遣散房间：任何人点一下，所有人都被请出房间
   dismissRoom(playerId) {
     const p = this.getPlayer(playerId);
