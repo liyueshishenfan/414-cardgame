@@ -716,34 +716,32 @@ function renderWind() {
     return;
   }
 
-  // 给风选择
+  // 给风：队友默认接风，只有对手要选
   const trigger = state.players.find(p => p.seat === gw.triggerSeat);
-  const teamOfSeat = (s) => (state.teamMap && state.teamMap[s] !== undefined)
-    ? state.teamMap[s]
-    : (s % 2);
-  const triggerTeam = teamOfSeat(gw.triggerSeat);
-  const mateSeat = [0, 1, 2, 3].find(s => s !== gw.triggerSeat && teamOfSeat(s) === triggerTeam);
+  const mateSeat = (gw.mateSeat !== undefined)
+    ? gw.mateSeat
+    : [0, 1, 2, 3].find(s => s !== gw.triggerSeat && (s % 2) !== (gw.triggerSeat % 2));
   const mateP = state.players.find(p => p.seat === mateSeat);
   const mateName = mateP ? mateP.name : '队友';
 
   $('windTitle').textContent = '给 风';
-  $('windSub').textContent = `${trigger ? trigger.name : '?'} 出完了，风给 ${mateName}；${gw.seats.length} 个人同时决定管不管`;
+  $('windSub').textContent = `${trigger ? trigger.name : '?'} 出完了，风给 ${mateName}；${gw.seats.length} 个对手决定管不管`;
   $('windTarget').innerHTML = '';
   for (const c of gw.targetCards) $('windTarget').appendChild(makeCard(c, true));
 
   $('windList').innerHTML = gw.seats.map(s => {
     const p = state.players.find(x => x.seat === s);
-    const isMate = teamOfSeat(s) === triggerTeam;
     const done = gw.submitted.includes(s);
     return `<div class="wind-item">
       <div class="who">${escapeHtml(p ? p.name : '?')}
-        <span class="tag ${isMate ? 'mate' : 'opp'}">${isMate ? '队友' : '对手'}</span>
+        <span class="tag opp">对手</span>
       </div>
       <div class="state ${done ? 'done' : ''}">${done ? '已选择' : '犹豫中…'}</div>
     </div>`;
   }).join('');
 
-  const meIn = gw.seats.includes(state.mySeat);
+  const meIn = gw.seats.includes(state.mySeat);     // 我在不在「对手」名单里
+  const iAmMate = mateSeat === state.mySeat;         // 我是接风的队友
   const chosen = !!gw.myChoice;
   $('windChoose').hidden = true;
 
@@ -751,6 +749,7 @@ function renderWind() {
   if (gw.endsAt !== lastWindKey) {
     lastWindKey = gw.endsAt;
     if (meIn) toast('给风：你可以管，也可以不管', 2200);
+    else if (iAmMate) toast(`风给你（${mateName}），等对手决定`, 2200);
   }
 
   if (meIn && !chosen) {
@@ -761,7 +760,9 @@ function renderWind() {
     $('windTimer').textContent = left + 's';
   } else {
     $('windActions').hidden = true;
-    $('windTimer').textContent = meIn ? '已选择，等其他人…' : '';
+    $('windTimer').textContent = meIn
+      ? '已选择，等其他人…'
+      : (iAmMate ? '风给你，等对手决定' : '');
   }
 }
 
