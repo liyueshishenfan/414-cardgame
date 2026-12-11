@@ -83,18 +83,31 @@ function connect() {
     }
     if (!myId) return;
     reconnectCount++;
-    if (reconnectCount > 4) {
+    if (reconnectCount > 30) {
       $('offline').hidden = false;
       return;
     }
-    toast(`连接断开，重连中…（${reconnectCount}/4）`);
-    reconnectTimer = setTimeout(connect, 1200 * reconnectCount);
+    const wait = Math.min(600 * reconnectCount, 5000);
+    if (reconnectCount === 1 || reconnectCount % 5 === 0) {
+      toast(`连接断开，正在重连…（第 ${reconnectCount} 次）`, 1600);
+    }
+    reconnectTimer = setTimeout(connect, wait);
   };
 }
 
 function send(type, data) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type, data }));
 }
+
+// 手机锁屏 / 切后台回来：连接往往已经断了，主动补一条
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (!myId) return;
+  if (!ws || ws.readyState !== 1) {
+    reconnectCount = 0;
+    connect();
+  }
+});
 
 // 调试入口
 window.__game = { send, getState: () => state };
@@ -140,7 +153,7 @@ function applyState(s) {
     lastHandKey = key;
   }
 
-  render();
+  scheduleRender();
 
   if (s.phase === 'DECLARE') startDeclareTick();
   else stopDeclareTick();
@@ -217,6 +230,16 @@ function makeCard(card, mini = false) {
   return el;
 }
 
+let renderPending = false;
+function scheduleRender() {
+  if (renderPending) return;
+  renderPending = true;
+  requestAnimationFrame(() => {
+    renderPending = false;
+    render();
+  });
+}
+
 function render() {
   try {
     renderCore();
@@ -244,27 +267,34 @@ function renderCore() {
     const sameTeam = p.seat % 2 === state.mySeat % 2;
     const finished = state.finishOrder.includes(p.seat);
     const isSticker = (state.stickSeats || []).includes(p.seat);
+    const activeNow = state.turn === p.seat && state.phase === 'PLAYING';
     box.className = 'seat seat-' + posName[rel]
-      + (state.turn === p.seat && state.phase === 'PLAYING' ? ' active' : '')
+      + (activeNow ? ' active' : '')
       + ((finished || p.out) ? ' finished' : '')
       + (p.count > 0 && p.count <= 3 ? ' low-cards' : '')
       + (p.count === 0 ? ' bust' : '');
-    box.innerHTML = `
-      <div class="avatar" data-seat="${p.seat}">${escapeHtml((p.name || '?').slice(0, 1))}</div>
-      <div class="name">${escapeHtml(p.name)}</div>
-      <div class="tag ${sameTeam ? '' : 'opp'}">${sameTeam ? '队友' : '对手'}</div>
-      <div class="count">${p.out ? '本局退出' : `剩 ${p.count} 张`}</div>
-      ${isSticker ? '<div class="stick-badge">立棍</div>' : ''}
-      ${finished ? `<div class="finish-rank">第${state.finishOrder.indexOf(p.seat) + 1}名</div>` : ''}
-      <div class="played" id="played${rel}"></div>
-    `;
 
-    const av = box.querySelector('.avatar');
-    if (av) {
-      av.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openProfile(p.seat, av);
-      });
+    // 只有内容真的变了才重建，避免每次广播都把座位整块重画
+    const seatKey = [p.name, p.count, p.out, finished, isSticker,
+      sameTeam, state.finishOrder.indexOf(p.seat)].join('|');
+    if (box.dataset.sk !== seatKey) {
+      box.dataset.sk = seatKey;
+      box.innerHTML = `
+        <div class="avatar" data-seat="${p.seat}">${escapeHtml((p.name || '?').slice(0, 1))}</div>
+        <div class="name">${escapeHtml(p.name)}</div>
+        <div class="tag ${sameTeam ? '' : 'opp'}">${sameTeam ? '队友' : '对手'}</div>
+        <div class="count">${p.out ? '本局退出' : `剩 ${p.count} 张`}</div>
+        ${isSticker ? '<div class="stick-badge">立棍</div>' : ''}
+        ${finished ? `<div class="finish-rank">第${state.finishOrder.indexOf(p.seat) + 1}名</div>` : ''}
+        <div class="played" id="played${rel}"></div>
+      `;
+      const av = box.querySelector('.avatar');
+      if (av) {
+        av.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openProfile(p.seat, av);
+        });
+      }
     }
   }
 
@@ -473,6 +503,12 @@ function renderPlayed() {
 
 function renderHand() {
   const hand = $('hand');
+  const cardsKey = state.myHand.map(c => c.id + ':' + (c.as || '')).join(',');
+  const key = handOrder.join(',') + '#' + cardsKey + '#' + [...selected].sort().join(',')
+    + '#' + Object.keys(asMap).map(k => k + ':' + asMap[k]).sort().join(',');
+  if (hand.dataset.hk === key) return;
+  hand.dataset.hk = key;
+
   hand.innerHTML = '';
   const map = new Map(state.myHand.map(c => [c.id, c]));
   for (const id of handOrder) {
@@ -488,6 +524,9 @@ function renderHand() {
 function renderLog() {
   const list = $('logList');
   if (!list || !state) return;
+  const key = (state.log || []).join('\n');
+  if (list.dataset.lk === key) return;
+  list.dataset.lk = key;
   list.innerHTML = '';
   for (const line of state.log || []) {
     const d = document.createElement('div');
