@@ -1192,11 +1192,59 @@ $('stickNo').addEventListener('click', () => {
 });
 
 /* ---------------- 退出房间 ---------------- */
-$('btnExit').addEventListener('click', () => { $('leaveBox').hidden = false; });
-$('leaveNo').addEventListener('click', () => { $('leaveBox').hidden = true; });
-$('leaveYes').addEventListener('click', () => {
+let leaveStep = 'first';   // first = 第一次问，confirmDismiss = 解散二次确认
+
+function openLeaveBox() {
+  leaveStep = 'first';
+  $('leaveTitle').textContent = '要离开房间吗？';
+  $('leaveSub').innerHTML = '只是你自己走，其他人留在房间里继续。<br>想让所有人都退出，点「解散房间」。';
+  $('leaveNo').textContent = '再想想';
+  $('leaveSolo').hidden = false;
+  $('leaveSolo').textContent = '仅自己退出';
+  $('leaveAll').textContent = '解散房间';
+  $('leaveBox').hidden = false;
+}
+
+function backToLogin(msg) {
+  myId = null;
+  try { sessionStorage.removeItem('card_playerId'); } catch {}
+  if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
+  $('game').hidden = true;
+  $('login').hidden = false;
+  if (msg) toast(msg, 3000);
+}
+
+$('btnExit').addEventListener('click', openLeaveBox);
+$('btnExit2').addEventListener('click', openLeaveBox);
+
+$('leaveNo').addEventListener('click', () => {
+  // 二次确认阶段点取消 → 退回第一屏
+  if (leaveStep === 'confirmDismiss') { openLeaveBox(); return; }
   $('leaveBox').hidden = true;
-  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'leave', data: {} }));
+});
+
+$('leaveSolo').addEventListener('click', () => {
+  $('leaveBox').hidden = true;
+  if (ws && ws.readyState === 1) {
+    // 先摘掉重连回调，免得服务端关连接时又被自动连回去
+    ws.onclose = null;
+    ws.send(JSON.stringify({ type: 'leave', data: {} }));
+  }
+  setTimeout(() => backToLogin('你已退出房间，其他人还在里面'), 400);
+});
+
+$('leaveAll').addEventListener('click', () => {
+  if (leaveStep === 'first') {
+    leaveStep = 'confirmDismiss';
+    $('leaveTitle').textContent = '确定解散整个房间？';
+    $('leaveSub').innerHTML = '<b>房间里所有人都会被踢出去</b>，牌局作废，大家都要重新进房间。';
+    $('leaveNo').textContent = '取消';
+    $('leaveSolo').hidden = true;
+    $('leaveAll').textContent = '确定解散';
+    return;
+  }
+  $('leaveBox').hidden = true;
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'dismiss', data: {} }));
 });
 
 /* ---------------- 登录 ---------------- */
