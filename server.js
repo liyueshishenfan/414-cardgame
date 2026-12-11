@@ -166,9 +166,24 @@ function send(ws, type, data) {
 
 const randomId = () => Math.random().toString(36).slice(2, 10);
 
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (ws.isAlive === false) {
+      try { ws.terminate(); } catch (e) {}
+      continue;
+    }
+    ws.isAlive = false;
+    try { ws.ping(); } catch (e) {}
+  }
+}, 25000);
+
 wss.on('connection', (ws) => {
   let playerId = null;
   let roomId = null;
+
+  // 心跳：让中间代理别把空闲连接掐掉（否则等牌时连接一断，页面就"卡住"）
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
 
   ws.on('message', (raw) => {
     let msg;
