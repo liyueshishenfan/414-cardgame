@@ -309,7 +309,11 @@ wss.on('connection', (ws) => {
           if (sock) {
             try {
               send(sock, 'dismissed', { by: dr.byName });
-              setTimeout(() => { try { sock.close(4001, 'room dismissed'); } catch (e) {} }, 120);
+              setTimeout(() => {
+                try { sock.close(4001, 'room dismissed'); } catch (e) {}
+                // 有的网络里 close 帧会拖很久，兜底硬断
+                setTimeout(() => { try { sock.terminate(); } catch (e) {} }, 800);
+              }, 120);
             } catch (e) {}
             conns.delete(id);
           }
