@@ -1295,28 +1295,60 @@ class Room {
     this.level[upTeam] = after;
     this.stage[upTeam] = r.stage;
 
+    // 输方和正常输一样：A 输退 J、J 输退 3、特殊 3 输钉死（降级不换场）
+    const loseTeam = 1 - upTeam;
+    const loseBefore = this.level[loseTeam];
+    let loseAfter = loseBefore;
+    let loseStage = this.stage[loseTeam];
+    let keepFieldTeam = null;
+    let loseNote = '';
+    if (loseAfter === LEVEL_MAX) {
+      loseAfter = 11; loseStage = 'J_FALLBACK'; keepFieldTeam = loseTeam;
+      loseNote = '；对方从 A 退到 J';
+    } else if (loseAfter === 11) {
+      loseAfter = 3; loseStage = 'THREE_SPECIAL'; keepFieldTeam = loseTeam;
+      loseNote = '；对方从 J 退到 3';
+    } else if (loseStage === 'THREE_SPECIAL') {
+      loseStage = 'DEAD';
+      loseNote = '；对方钉死在 3';
+    }
+    this.level[loseTeam] = loseAfter;
+    this.stage[loseTeam] = loseStage;
+
     const gameOver = r.gameOver;
-    const note = gameOver ? 'A 局获胜，游戏结束' : `${r.note}（${this.stickMode === 'SOLO' ? '立棍' : '单挑'}）`;
+    const note = gameOver
+      ? 'A 局获胜，游戏结束'
+      : `${r.note}（${this.stickMode === 'SOLO' ? '立棍' : '单挑'}）${loseNote}`;
 
     this.lastResult = {
       winTeam: upTeam,
+      loseTeam,
       firstSeat: first,
       finishOrder: this.finishOrder.slice(),
       up: Math.max(0, after - before),
       before,
       after,
+      loseBefore,
+      loseAfter,
       gameOver,
       note,
       stickMode: this.stickMode,
     };
 
-    this.addLog(`本局结束（${this.stickMode === 'SOLO' ? '立棍' : '单挑'}）：${upTeam === 0 ? 'A' : 'B'} 队${r.note}（${levelName(before)} → ${levelName(after)}）`);
+    this.addLog(`本局结束（${this.stickMode === 'SOLO' ? '立棍' : '单挑'}）：${upTeam === 0 ? 'A' : 'B'} 队${r.note}（${levelName(before)} → ${levelName(after)}）${loseNote}`);
 
     if (gameOver) {
       this.phase = 'GAME_OVER';
     } else {
       this.phase = 'ROUND_END';
-      this.dealerSeat = first;
+      if (keepFieldTeam !== null) {
+        // 降级回退不换场：让输方坐庄，打他们降下来的等级
+        const s = this.finishOrder.find(x => this.teamOf(x) === keepFieldTeam);
+        const fallback = this.players.find(p => this.teamOf(p.seat) === keepFieldTeam);
+        this.dealerSeat = s !== undefined ? s : (fallback ? fallback.seat : first);
+      } else {
+        this.dealerSeat = first;
+      }
     }
   }
 
