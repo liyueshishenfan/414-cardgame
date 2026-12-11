@@ -703,10 +703,11 @@ html, body {
 }
 .leave-title { font-size: 16px; font-weight: 700; color: #fecaca; margin-bottom: 8px; }
 .leave-sub { font-size: 12.5px; color: #86a893; line-height: 1.6; margin-bottom: 18px; }
-.leave-row { display: flex; gap: 10px; }
-.leave-row button { flex: 1; padding: 12px 0; border-radius: 10px; font-size: 14px; font-weight: 600; border: none; }
+.leave-row { display: flex; gap: 8px; }
+.leave-row button { flex: 1; padding: 12px 4px; border-radius: 10px; font-size: 13px; font-weight: 600; border: none; white-space: nowrap; }
 #leaveNo { background: #1e5c3e; color: #d1fae5; }
-#leaveYes { background: #dc2626; color: #fff; }
+#leaveSolo { background: #334155; color: #e2e8f0; }
+#leaveAll { background: #dc2626; color: #fff; }
 
 /* 每个人出的牌摆在各自面前 */
 .my-played {
