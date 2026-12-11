@@ -284,6 +284,23 @@ wss.on('connection', (ws) => {
       }
 
       if (type === 'leave') {
+        // 只是自己退出，房间和剩下的人保留
+        const qr = room.quitRoom(playerId);
+        if (!qr.ok) { send(ws, 'error', qr.msg); return; }
+        conns.delete(playerId);
+        try { ws.close(1000, 'left room'); } catch (e) {}
+        if (qr.empty) {
+          rooms.delete(roomId);
+          console.log(`[房间空] ${roomId} 最后一个人 ${qr.name} 走了，删除房间`);
+        } else {
+          broadcast(room);
+          console.log(`[退出] ${qr.name} 离开了 ${roomId}，还剩 ${room.players.length} 人`);
+        }
+        return;
+      }
+
+      if (type === 'dismiss') {
+        // 解散：房间里所有人一起退出
         const dr = room.dismissRoom(playerId);
         if (!dr.ok) { send(ws, 'error', dr.msg); return; }
         // 通知房间里所有人被请出去
