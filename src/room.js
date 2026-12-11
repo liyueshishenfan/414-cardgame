@@ -1247,38 +1247,70 @@ class Room {
   }
 
   // 立棍/单挑局结算：赢家升 4 级
+  // 立棍升 n 级：同样要守「不跳过 J、封顶 A」，特殊段位按回退规则走
+  levelUpStick(team, n) {
+    const before = this.level[team];
+    const st = this.stage[team];
+
+    if (st === 'A' || before === LEVEL_MAX) {
+      return { after: LEVEL_MAX, stage: 'A', gameOver: true, note: 'A 局获胜，游戏结束' };
+    }
+    if (st === 'J_FALLBACK') {
+      // 从 A 掉下来的 J：赢了直接回 A
+      return { after: LEVEL_MAX, stage: 'A', gameOver: false, note: '回退 J 获胜，回到 A' };
+    }
+    if (st === 'THREE_SPECIAL') {
+      // 从 J 掉下来的 3：赢了回 J
+      return { after: 11, stage: 'J_FALLBACK', gameOver: false, note: '特殊 3 获胜，回到 J' };
+    }
+
+    let target = before + n;
+    const crossedJ = before < 11 && target > 11;
+    if (crossedJ) target = 11;                  // 不能跳过 J
+    if (target > LEVEL_MAX) target = LEVEL_MAX; // 封顶 A
+    const gained = target - before;
+    return {
+      after: target,
+      stage: target === LEVEL_MAX ? 'A' : null,
+      gameOver: false,
+      note: crossedJ ? `升 ${gained} 级，先停在 J 必打一把` : `升 ${gained} 级`,
+    };
+  }
+
   settleStickRound() {
     const first = this.finishOrder[0];
-    let upTeam, note;
+    let upTeam;
 
     if (this.stickMode === 'SOLO') {
       const solo = this.stickSeats[0];
       const soloWin = first === solo;
       upTeam = soloWin ? this.teamOf(solo) : 1 - this.teamOf(solo);
-      note = soloWin ? '立棍获胜，升 4 级' : '立棍失败，对方升 4 级';
     } else {
       upTeam = this.teamOf(first);
-      note = '单挑获胜，升 4 级';
     }
 
+    const r = this.levelUpStick(upTeam, 4);
     const before = this.level[upTeam];
-    const gameOver = before === LEVEL_MAX;
-    const after = gameOver ? LEVEL_MAX : Math.min(before + 4, LEVEL_MAX);
+    const after = r.after;
     this.level[upTeam] = after;
+    this.stage[upTeam] = r.stage;
+
+    const gameOver = r.gameOver;
+    const note = gameOver ? 'A 局获胜，游戏结束' : `${r.note}（${this.stickMode === 'SOLO' ? '立棍' : '单挑'}）`;
 
     this.lastResult = {
       winTeam: upTeam,
       firstSeat: first,
       finishOrder: this.finishOrder.slice(),
-      up: gameOver ? 0 : 4,
+      up: Math.max(0, after - before),
       before,
       after,
       gameOver,
-      note: gameOver ? 'A 局获胜，游戏结束' : note,
+      note,
       stickMode: this.stickMode,
     };
 
-    this.addLog(`本局结束（${this.stickMode === 'SOLO' ? '立棍' : '单挑'}）：${upTeam === 0 ? 'A' : 'B'} 队升 4 级（${levelName(before)} → ${levelName(after)}）`);
+    this.addLog(`本局结束（${this.stickMode === 'SOLO' ? '立棍' : '单挑'}）：${upTeam === 0 ? 'A' : 'B'} 队${r.note}（${levelName(before)} → ${levelName(after)}）`);
 
     if (gameOver) {
       this.phase = 'GAME_OVER';
