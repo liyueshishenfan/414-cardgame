@@ -1174,13 +1174,19 @@ class Room {
       }
     } else {
       // 正常场：3~10、Q、K
-      const up = bigWin ? 2 : smallWin ? 1 : 0;
+      let up = bigWin ? 2 : smallWin ? 1 : 0;
+      // 这一局打的是特殊段位的场（回退 J / 特殊 3 / A）时，对面赢了也不给升级
+      const specialField = this.stage[this.fieldTeam] != null;
+      if (specialField && winTeam !== this.fieldTeam) {
+        up = 0;
+        note = '特殊局，赢了也不升级';
+      }
       let target = before + up;
       if (before < 11 && target > 11) target = 11; // 不能跳过 J
       if (target > 14) target = 14;                // 封顶 A
       after = target;
       if (after === 14) winStage = 'A';
-      note = up > 0 ? `升 ${up} 级` : '平局，不升级';
+      if (!note) note = up > 0 ? `升 ${up} 级` : '平局，不升级';
     }
 
     // ---------- 输方 ----------
@@ -1282,7 +1288,12 @@ class Room {
       upTeam = this.teamOf(first);
     }
 
-    const r = this.levelUpStick(upTeam, 4);
+    // 打的是特殊段位的场时，对面赢了也不升级
+    const specialField = this.stage[this.fieldTeam] != null;
+    const oppWin = upTeam !== this.fieldTeam;
+    const r = (specialField && oppWin)
+      ? { after: this.level[upTeam], stage: this.stage[upTeam], gameOver: false, note: '特殊局，赢了也不升级' }
+      : this.levelUpStick(upTeam, 4);
     const before = this.level[upTeam];
     const after = r.after;
     this.level[upTeam] = after;
