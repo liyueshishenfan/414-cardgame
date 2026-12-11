@@ -64,11 +64,12 @@
 
 <div id="leaveBox" class="modal" hidden>
   <div class="leave-card">
-    <div class="leave-title">确定要解散房间吗？</div>
-    <div class="leave-sub">点了之后<b>房间里所有人都会退出</b>，牌局直接作废，大家都得重新进房间。<br>想清楚再点。</div>
+    <div class="leave-title" id="leaveTitle">要离开房间吗？</div>
+    <div class="leave-sub" id="leaveSub">只是你自己走，其他人留在房间里继续玩。</div>
     <div class="leave-row">
       <button id="leaveNo">再想想</button>
-      <button id="leaveYes">全部退出</button>
+      <button id="leaveSolo">仅自己退出</button>
+      <button id="leaveAll">解散房间</button>
     </div>
   </div>
 </div>
@@ -94,7 +95,7 @@
     <span id="myTeam" class="team-badge">—</span>
     <span id="myName">—</span>
     <span id="myTag"></span>
-    <button id="btnExit" class="exit-btn">退出</button>
+    <button id="btnExit2" class="exit-btn">退出</button>
   </div>
 
   <div id="turnTip" class="turn-tip" hidden>轮到你出牌</div>
