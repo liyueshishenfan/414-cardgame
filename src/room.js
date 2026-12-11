@@ -805,21 +805,25 @@ class Room {
       s => !this.finishOrder.includes(s) && !this.outSeats.has(s)
     );
     const mateSeat = this.mateOf(triggerSeat);
-    // 每有一人出完就给风，不管出完的人队友在不在场
-    // 剩下至少 2 人才能进入「同时选择」
-    if (activeSeats.length < 2) return false;
+
+    // 队友得在场上接手；对手得有人能拦
+    if (!activeSeats.includes(mateSeat)) return false;
+    const oppSeats = activeSeats.filter(s => s !== mateSeat);
+    if (oppSeats.length === 0) return false;
 
     const trigger = this.getBySeat(triggerSeat);
+    const mate = this.getBySeat(mateSeat);
     this.phase = 'GIVE_WIND';
     this.giveWind = {
       triggerSeat,
+      mateSeat,
       lastPlay: this.lastPlay,
       choices: {},
-      seats: activeSeats,
+      seats: oppSeats,          // 只有对手要做选择，队友默认接风
       endsAt: Date.now() + 15000,
     };
     this.lastReveal = null;
-    this.addLog(`${trigger.name} 出完了，进入给风：剩下三人同时选择`);
+    this.addLog(`${trigger.name} 出完了：${mate ? mate.name : '队友'} 接风，${oppSeats.length} 个对手决定管不管`);
     if (this.gwTimer) clearTimeout(this.gwTimer);
     this.gwTimer = setTimeout(() => this.finishGiveWind(), 15000);
     return true;
@@ -889,16 +893,15 @@ class Room {
     if (this.phase !== 'GIVE_WIND' || !this.giveWind) return;
     if (this.gwTimer) { clearTimeout(this.gwTimer); this.gwTimer = null; }
 
-    const { triggerSeat, seats, choices } = this.giveWind;
+    const { triggerSeat, mateSeat, seats, choices } = this.giveWind;
     for (const s of seats) {
       if (!choices[s]) choices[s] = { action: 'pass' };
     }
-
-    const mateSeat = this.mateOf(triggerSeat);
-    const oppSeats = seats.filter(s => s !== mateSeat);
+    const mate = this.getBySeat(mateSeat);
 
     const reveal = {
       triggerSeat,
+      mateSeat,
       at: Date.now(),
       items: seats.map(s => {
         const pl = this.getBySeat(s);
@@ -906,7 +909,7 @@ class Room {
         return {
           seat: s,
           name: pl ? pl.name : '?',
-          isMate: s === mateSeat,
+          isMate: false,
           action: c.action,
           text: c.action === 'pass' ? '不管'
             : c.action === 'cha' ? '差！'
@@ -917,7 +920,7 @@ class Room {
     };
 
     // 1. 对手用差，优先级最高
-    const chaOpp = oppSeats.find(s => choices[s] && choices[s].action === 'cha');
+    const chaOpp = seats.find(s => choices[s] && choices[s].action === 'cha');
     if (chaOpp) {
       reveal.result = `${this.getBySeat(chaOpp).name} 用差拦截成功`;
       this.lastReveal = reveal;
@@ -926,18 +929,8 @@ class Room {
       return;
     }
 
-    // 2. 队友管住，优先给队友
-    if (choices[mateSeat] && choices[mateSeat].action === 'play') {
-      reveal.result = '队友接住了风，接着往下打';
-      this.lastReveal = reveal;
-      this.lastWindFx = { from: triggerSeat, to: mateSeat, at: Date.now() };
-      this.addLog(`给风结果：${reveal.result}`);
-      this.executeWindPlay(mateSeat, choices[mateSeat]);
-      return;
-    }
-
-    // 3. 对手管住
-    const oppPlays = oppSeats.filter(s => choices[s] && choices[s].action === 'play');
+    // 2. 一个对手管住
+    const oppPlays = seats.filter(s => choices[s] && choices[s].action === 'play');
     if (oppPlays.length === 1) {
       reveal.result = `${this.getBySeat(oppPlays[0]).name} 拦截成功`;
       this.lastReveal = reveal;
@@ -951,7 +944,7 @@ class Room {
       this.lastReveal = reveal;
       this.giveWind = null;
       this.phase = 'GIVE_WIND_CHOOSE';
-      this.chooseState = { candidates: oppPlays, picks: {}, triggerSeat, choices };
+      this.chooseState = { candidates: oppPlays, picks: {}, triggerSeat, mateSeat, choices };
       this.addLog('两名对手都管住了，等他们决定谁出');
       // 兜底：两人都不点，60 秒后按顺序让第一个出
       setTimeout(() => {
@@ -960,8 +953,8 @@ class Room {
       return;
     }
 
-    // 4. 无人管，队友自由出牌
-    reveal.result = '没人管，队友自由出牌';
+    // 3. 对手都没管 → 队友直接接风，自由出牌
+    reveal.result = `${mate ? mate.name : '队友'} 接风，自由出牌`;
     this.lastReveal = reveal;
     this.lastWindFx = { from: triggerSeat, to: mateSeat, at: Date.now() };
     this.addLog(`给风结果：${reveal.result}`);
@@ -1462,6 +1455,7 @@ class Room {
       giveWind: this.giveWind
         ? {
             triggerSeat: this.giveWind.triggerSeat,
+            mateSeat: this.giveWind.mateSeat,
             seats: this.giveWind.seats,
             submitted: Object.keys(this.giveWind.choices).map(Number),
             myChoice: this.giveWind.choices[seat] ? this.giveWind.choices[seat].action : null,
