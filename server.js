@@ -1,4 +1,5 @@
 // 服务端：静态文件 + WebSocket 房间
+// build: 2026-12-11 20:52（重启清空内存房间）
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
