@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>414 · 传代</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=20261212a">
+<link rel="stylesheet" href="style.css?v=20261212b">
 </head>
 <body>
 
@@ -33,9 +33,12 @@
       <button id="btnSay">说</button>
       <button id="btnRules">规则</button>
       <button id="btnLog">记录</button>
+      <button id="btnPause">暂停</button>
       <button id="btnExit" class="btn-exit">退出</button>
     </div>
   </header>
+
+  <div id="pausedBar" class="paused-bar" hidden>暂停中 · <span id="pausedBy"></span> 按的，谁都能点继续</div>
 
   <div class="table">
     <div class="seat seat-top" id="seat2"></div>
@@ -310,6 +313,7 @@
     <ul>
       <li><b>点头像</b>：弹出名片，上面有他的<b>真名</b>，还能给他👍点赞或🥚扔鸡蛋。</li>
       <li><b>右上角「说」</b>：发快捷语，说话的人头上冒气泡，全场都看得见。</li>
+      <li><b>右上角「暂停」</b>：谁都能按，全场立刻暂停——出牌超时、给风、立棍、上牌的倒计时全部冻结，暂停的时间不算数。谁都能点「继续」恢复。</li>
       <li><b>右上角「规则」</b>：随时查，从顶部滑下来，不挡手牌，边打边看。</li>
       <li><b>右上角「记录」</b>：这一局谁出了什么、谁喊了差，全在里面。</li>
       <li><b>左下角「退出」</b>：离开房间。</li>
@@ -393,6 +397,6 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="app.js?v=20261212a"></script>
+<script src="app.js?v=20261212b"></script>
 </body>
 </html>
