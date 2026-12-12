@@ -59,6 +59,10 @@ class Room {
     this.gwTimer = null;
     this.chooseState = null;    // 对手两人决定谁出
     this.lastReveal = null;     // 上一次给风的揭晓结果
+
+    // 暂停
+    this.paused = null;         // { by, seat, at }
+    this.cutEndsAt = 0;         // 上牌截止
   }
 
   // ---------- 队伍 ----------
@@ -460,6 +464,7 @@ class Room {
   }
 
   declareStick(playerId, want) {
+    if (this.paused) return { ok: false, msg: '暂停中' };
     const p = this.getPlayer(playerId);
     if (!p) return { ok: false, msg: '玩家不存在' };
     if (this.phase !== 'DECLARE') return { ok: false, msg: '现在不是立棍时间' };
@@ -489,6 +494,7 @@ class Room {
 
   // 队友回应立棍申请
   answerStick(playerId, agree) {
+    if (this.paused) return { ok: false, msg: '暂停中' };
     const p = this.getPlayer(playerId);
     if (!p) return { ok: false, msg: '玩家不存在' };
     if (this.phase !== 'DECLARE') return { ok: false, msg: '现在不是立棍时间' };
@@ -561,6 +567,7 @@ class Room {
 
   // ---------- 出牌 ----------
   play(playerId, cardIds, asMap) {
+    if (this.paused) return { ok: false, msg: '暂停中，点「继续」再打' };
     const p = this.getPlayer(playerId);
     if (!p) return { ok: false, msg: '玩家不存在' };
     if (this.phase !== 'PLAYING') return { ok: false, msg: '当前不是打牌阶段' };
@@ -642,6 +649,7 @@ class Room {
   }
 
   pass(playerId) {
+    if (this.paused) return { ok: false, msg: '暂停中，点「继续」再打' };
     const p = this.getPlayer(playerId);
     if (!p) return { ok: false, msg: '玩家不存在' };
     if (this.phase !== 'PLAYING') return { ok: false, msg: '当前不是打牌阶段' };
@@ -684,6 +692,7 @@ class Room {
   }
 
   chaTrick(playerId) {
+    if (this.paused) return { ok: false, msg: '暂停中' };
     const p = this.getPlayer(playerId);
     if (!p) return { ok: false, msg: '玩家不存在' };
     if (this.phase !== 'PLAYING') return { ok: false, msg: '现在不能差' };
@@ -830,6 +839,7 @@ class Room {
   }
 
   submitWind(playerId, action, cardIds, asMap) {
+    if (this.paused) return { ok: false, msg: '暂停中' };
     const p = this.getPlayer(playerId);
     if (!p) return { ok: false, msg: '玩家不存在' };
     if (this.phase !== 'GIVE_WIND' || !this.giveWind) return { ok: false, msg: '现在不是给风阶段' };
@@ -1030,6 +1040,7 @@ class Room {
   }
 
   chooseWind(playerId, choice) {
+    if (this.paused) return { ok: false, msg: '暂停中' };
     const p = this.getPlayer(playerId);
     if (!p) return { ok: false, msg: '玩家不存在' };
     if (this.phase !== 'GIVE_WIND_CHOOSE' || !this.chooseState) {
@@ -1356,26 +1367,99 @@ class Room {
     }
   }
 
+  // 上牌倒计时（暂停恢复时会重新装）
+  armCutTimer(ms) {
+    if (this.cutTimer) clearTimeout(this.cutTimer);
+    this.cutTimer = setTimeout(() => {
+      if (this.phase === 'CUT' && !this.paused) {
+        this.doCut(this.cutSeat, 1 + Math.floor(Math.random() * 52));
+      }
+    }, ms);
+  }
+
+  // ---------- 暂停 ----------
+  pause(playerId) {
+    const p = this.getPlayer(playerId);
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    if (this.paused) return { ok: false, msg: '已经暂停了' };
+    if (this.phase === 'WAITING' || this.phase === 'GAME_OVER') {
+      return { ok: false, msg: '现在不用暂停' };
+    }
+
+    const now = Date.now();
+    this.paused = { by: p.name, seat: p.seat, at: now };
+
+    // 记下各个倒计时还剩多久，恢复时原样接着走
+    this._pausedLeft = {
+      gw: this.giveWind ? Math.max(0, this.giveWind.endsAt - now) : null,
+      declare: this.declareTimer ? Math.max(0, this.declareEndsAt - now) : null,
+      cut: this.cutTimer ? Math.max(0, this.cutEndsAt - now) : null,
+    };
+
+    if (this.gwTimer) { clearTimeout(this.gwTimer); this.gwTimer = null; }
+    if (this.declareTimer) { clearTimeout(this.declareTimer); this.declareTimer = null; }
+    if (this.cutTimer) { clearTimeout(this.cutTimer); this.cutTimer = null; }
+
+    this.addLog(`${p.name} 按了暂停，等有人点继续`);
+    this.seq++;
+    return { ok: true };
+  }
+
+  resume(playerId) {
+    const p = this.getPlayer(playerId);
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    if (!this.paused) return { ok: false, msg: '现在没暂停' };
+
+    const pausedMs = Date.now() - this.paused.at;
+    // 暂停的时间不算数，所有截止时间整体往后挪
+    if (this.lastPlay && this.lastPlay.at) this.lastPlay.at += pausedMs;
+    if (this.turnAt) this.turnAt += pausedMs;
+    if (this.declareEndsAt) this.declareEndsAt += pausedMs;
+    if (this.cutEndsAt) this.cutEndsAt += pausedMs;
+
+    const left = this._pausedLeft || {};
+    this.paused = null;
+    this._pausedLeft = null;
+
+    if (this.phase === 'GIVE_WIND' && this.giveWind) {
+      const ms = left.gw != null ? left.gw : 15000;
+      this.giveWind.endsAt = Date.now() + ms;
+      this.gwTimer = setTimeout(() => this.finishGiveWind(), ms);
+    }
+    if (this.phase === 'DECLARE') {
+      const ms = left.declare != null ? left.declare : 60000;
+      this.declareEndsAt = Date.now() + ms;
+      this.declareTimer = setTimeout(() => this.finishDeclare(), ms);
+    }
+    if (this.phase === 'CUT') {
+      const ms = left.cut != null ? left.cut : 20000;
+      this.cutEndsAt = Date.now() + ms;
+      this.armCutTimer(ms);
+    }
+
+    this.addLog(`${p.name} 点了继续`);
+    this.seq++;
+    return { ok: true };
+  }
+
   nextRound() {
     if (this.phase !== 'ROUND_END') return false;
+    if (this.paused) return false;
     // 进入上牌（切牌）阶段：庄的上家来切
     this.phase = 'CUT';
     this.cutSeat = (this.dealerSeat + 3) % 4;
     this.cutIndex = 0;
     const cutter = this.getBySeat(this.cutSeat);
     this.addLog(`${cutter ? cutter.name : '上家'} 上牌（20 秒不切就随机切）`);
-    if (this.cutTimer) clearTimeout(this.cutTimer);
-    this.cutTimer = setTimeout(() => {
-      if (this.phase === 'CUT') {
-        this.doCut(this.cutSeat, 1 + Math.floor(Math.random() * 52));
-      }
-    }, 20000);
+    this.cutEndsAt = Date.now() + 20000;
+    this.armCutTimer(20000);
     this.seq++;
     return true;
   }
 
   // 上家切牌
   doCut(seat, index) {
+    if (this.paused) return { ok: false, msg: '暂停中' };
     if (this.phase !== 'CUT') return { ok: false, msg: '现在不是上牌时间' };
     if (seat !== this.cutSeat) return { ok: false, msg: '这一把不是你上牌' };
     if (this.cutTimer) { clearTimeout(this.cutTimer); this.cutTimer = null; }
@@ -1449,6 +1533,7 @@ class Room {
       level: this.level,
       currentLevel: this.currentLevel,
       fieldTeam: this.fieldTeam,
+      paused: this.paused ? { by: this.paused.by, seat: this.paused.seat, at: this.paused.at } : null,
       turn: this.turn,
       dealerSeat: this.dealerSeat,
       lastPlay: this.lastPlay
