@@ -255,6 +255,12 @@ class Room {
     const name = p.name;
     this.kickPlayer(playerId);
 
+    // 人走了，之前按的暂停就不作数了
+    if (this.paused) {
+      this.paused = null;
+      this._pausedLeft = null;
+    }
+
     // 有人在打牌时走了 → 这局作废，回到等待，剩下的人重新准备
     if (this.phase !== 'WAITING') {
       this.phase = 'WAITING';
@@ -295,6 +301,8 @@ class Room {
 
     const byName = p.name;
     const ids = this.players.map(x => x.id);
+    this.paused = null;
+    this._pausedLeft = null;
 
     this.players = [];
     this.phase = 'WAITING';
@@ -409,6 +417,8 @@ class Room {
 
   startRound() {
     this.roundNo++;
+    this.paused = null;
+    this._pausedLeft = null;
     // 发牌（先按上家切的位置重组牌堆）
     let deck = shuffle(createDeck());
     if (this.cutIndex > 0) {
