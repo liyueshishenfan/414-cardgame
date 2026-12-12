@@ -1,3 +1,16 @@
+
+/* 全屏弹窗：退出 / 立棍确认 / 上牌。之前缺这段，弹窗被牌桌盖住，点了像没反应 */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.66);
+  padding: 20px;
+}
+.modal[hidden] { display: none !important; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
