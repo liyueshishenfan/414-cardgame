@@ -881,3 +881,13 @@ html, body {
   border: 2px dashed #fbbf24;
 }
 .card.fake .suit { font-size: 9px; color: #fbbf24; }
+
+/* 暂停 */
+#btnPause.on { background: #f59e0b; color: #3f2a00; }
+.paused-bar {
+  position: absolute; left: 50%; top: 58px; transform: translateX(-50%);
+  background: rgba(251, 191, 36, 0.94); color: #3f2a00;
+  padding: 6px 14px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+  z-index: 80; pointer-events: none;
+}
