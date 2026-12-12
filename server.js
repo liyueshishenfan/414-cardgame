@@ -78,6 +78,11 @@ const TURN_TIMEOUT = 30000;
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
+    if (room.paused) {
+      room._lastSeq = room.seq;
+      room._lastSeqAt = now;
+      continue;
+    }
     if (room.phase !== 'PLAYING') {
       room._lastSeq = room.seq;
       room._lastSeqAt = now;
@@ -399,6 +404,20 @@ wss.on('connection', (ws) => {
         const seat = room.getPlayer(playerId)?.seat;
         const cr = room.doCut(seat, data.index);
         if (!cr.ok) send(ws, 'error', cr.msg);
+        broadcast(room);
+        return;
+      }
+
+      if (type === 'pause') {
+        const r = room.pause(playerId);
+        if (!r.ok) send(ws, 'error', r.msg);
+        broadcast(room);
+        return;
+      }
+
+      if (type === 'resume') {
+        const r = room.resume(playerId);
+        if (!r.ok) send(ws, 'error', r.msg);
         broadcast(room);
         return;
       }
