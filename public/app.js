@@ -429,8 +429,8 @@ function renderCore() {
   }
 
   // 暂停
-  const paused = !!state.paused;
   const canPause = state.phase !== 'WAITING' && state.phase !== 'GAME_OVER';
+  const paused = !!state.paused && canPause;   // 等人阶段残留的暂停不认
   $('btnPause').hidden = !canPause;
   $('btnPause').textContent = paused ? '继续' : '暂停';
   $('btnPause').classList.toggle('on', paused);
