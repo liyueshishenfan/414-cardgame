@@ -428,6 +428,15 @@ function renderCore() {
     }
   }
 
+  // 暂停
+  const paused = !!state.paused;
+  const canPause = state.phase !== 'WAITING' && state.phase !== 'GAME_OVER';
+  $('btnPause').hidden = !canPause;
+  $('btnPause').textContent = paused ? '继续' : '暂停';
+  $('btnPause').classList.toggle('on', paused);
+  $('pausedBar').hidden = !paused;
+  if (paused) $('pausedBy').textContent = state.paused.by || '有人';
+
   // 按钮
   const isMyTurn = state.phase === 'PLAYING' && state.turn === state.mySeat;
   const jokersOk = [...selected].every(id => {
@@ -435,8 +444,8 @@ function renderCore() {
     return !c || !c.joker || asMap[id];
   });
   $('btnPlay').textContent = '出牌';
-  $('btnPlay').disabled = !isMyTurn || selected.size === 0 || !jokersOk;
-  $('btnPass').disabled = !isMyTurn || !state.lastPlay || state.lastPlay.seat === state.mySeat;
+  $('btnPlay').disabled = !isMyTurn || selected.size === 0 || !jokersOk || paused;
+  $('btnPass').disabled = !isMyTurn || !state.lastPlay || state.lastPlay.seat === state.mySeat || paused;
 
   const inWind = state.phase === 'GIVE_WIND' || state.phase === 'GIVE_WIND_CHOOSE';
   const inTeam = state.phase === 'TEAM';
@@ -545,6 +554,7 @@ function updateCha() {
     btn.hidden = true;
     return;
   }
+  if (state.paused) { btn.hidden = true; return; }
   const left = 5000 - (Date.now() - (state.lastPlayAt || 0));
   if (left <= 0) { btn.hidden = true; return; }
   btn.hidden = false;
@@ -796,7 +806,7 @@ function renderWind() {
     $('btnWindCha').hidden = !gw.canChaWind;
     $('btnWindPlay').disabled = selected.size === 0;
     const left = Math.max(0, Math.ceil((gw.endsAt - Date.now()) / 1000));
-    $('windTimer').textContent = left + 's';
+    $('windTimer').textContent = state.paused ? '暂停中' : left + 's';
   } else {
     $('windActions').hidden = true;
     $('windTimer').textContent = meIn
@@ -919,8 +929,8 @@ function updateButtons() {
     const c = state.myHand.find(x => x.id === id);
     return !c || !c.joker || asMap[id];
   });
-  $('btnPlay').disabled = !isMyTurn || selected.size === 0 || !jokersOk;
-  $('btnPass').disabled = !isMyTurn || !state.lastPlay || state.lastPlay.seat === state.mySeat;
+  $('btnPlay').disabled = !isMyTurn || selected.size === 0 || !jokersOk || paused;
+  $('btnPass').disabled = !isMyTurn || !state.lastPlay || state.lastPlay.seat === state.mySeat || paused;
 }
 
 function openPicker(card) {
@@ -1229,6 +1239,12 @@ $('stickYes').addEventListener('click', () => {
 $('stickNo').addEventListener('click', () => {
   $('stickBox').hidden = true;
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'answerStick', data: { agree: false } }));
+});
+
+/* ---------------- 暂停 ---------------- */
+$('btnPause').addEventListener('click', () => {
+  if (!state) return;
+  send(state.paused ? 'resume' : 'pause', {});
 });
 
 /* ---------------- 退出房间 ---------------- */
