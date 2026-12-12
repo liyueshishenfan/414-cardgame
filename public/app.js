@@ -102,10 +102,14 @@ function send(type, data) {
 // 手机锁屏 / 切后台回来：连接往往已经断了，主动补一条
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  if (!myId) return;
-  if (!ws || ws.readyState !== 1) {
+  if (myId && (!ws || ws.readyState !== 1)) {
     reconnectCount = 0;
     connect();
+  }
+  // 切回来先重画一次，别让界面停在旧状态
+  if (state) {
+    renderPending = false;
+    render();
   }
 });
 
@@ -234,10 +238,14 @@ let renderPending = false;
 function scheduleRender() {
   if (renderPending) return;
   renderPending = true;
-  requestAnimationFrame(() => {
+  const run = () => {
+    if (!renderPending) return;
     renderPending = false;
     render();
-  });
+  };
+  requestAnimationFrame(run);
+  // 标签页在后台时 rAF 会被挂起，这里兜底，否则界面会永远不再刷新
+  setTimeout(run, 250);
 }
 
 function render() {
