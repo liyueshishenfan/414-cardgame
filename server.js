@@ -236,6 +236,8 @@ wss.on('connection', (ws) => {
             // 4. 有空位就坐下
             if (room.players.length < 4) {
               if (room.phase !== 'WAITING' && room.phase !== 'TEAM') {
+                room.paused = null;
+                room._pausedLeft = null;
                 room.phase = 'WAITING';
                 for (const x of room.players) { x.hand = []; x.out = false; }
                 room.lastPlay = null;
