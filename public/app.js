@@ -904,8 +904,15 @@ $('btnStick').addEventListener('click', () => { $('declare').hidden = true; send
 $('btnNoStick').addEventListener('click', () => { $('declare').hidden = true; send('declare', { want: false }); });
 
 /* ---------------- 手牌交互 ---------------- */
+function isPaused() {
+  if (!state) return false;
+  const canPause = state.phase !== 'WAITING' && state.phase !== 'GAME_OVER';
+  return !!state.paused && canPause;
+}
+
 function canInteract() {
   if (!state) return false;
+  if (isPaused()) return false;
   if (state.phase === 'PLAYING') return state.turn === state.mySeat;
   if (state.phase === 'GIVE_WIND' && state.giveWind) {
     const gw = state.giveWind;
@@ -937,8 +944,9 @@ function updateButtons() {
     const c = state.myHand.find(x => x.id === id);
     return !c || !c.joker || asMap[id];
   });
-  $('btnPlay').disabled = !isMyTurn || selected.size === 0 || !jokersOk || paused;
-  $('btnPass').disabled = !isMyTurn || !state.lastPlay || state.lastPlay.seat === state.mySeat || paused;
+  const p = isPaused();
+  $('btnPlay').disabled = !isMyTurn || selected.size === 0 || !jokersOk || p;
+  $('btnPass').disabled = !isMyTurn || !state.lastPlay || state.lastPlay.seat === state.mySeat || p;
 }
 
 function openPicker(card) {
