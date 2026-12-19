@@ -68,6 +68,8 @@ function getRoom(id) {
   if (!rooms.has(id)) {
     const r = new Room(id);
     r.lastActive = Date.now();
+    // 房间内部定时器（给风倒计时）走完时要广播一次，否则别人界面不更新
+    r._afterTimer = () => broadcast(r);
     rooms.set(id, r);
   }
   return rooms.get(id);
