@@ -907,3 +907,123 @@ html, body {
   75% { transform: translate(-3px, 2px); }
 }
 .fx-shake { animation: fxShake .5s ease-out; }
+
+/* 小局赢家嘲讽 */
+.mock-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center;
+  padding: 6px 10px;
+}
+.mock-bar[hidden] { display: none !important; }
+.mock-label { font-size: 11px; color: #fbbf24; width: 100%; text-align: center; }
+.mock-btn {
+  padding: 7px 12px; border-radius: 999px; border: 1px solid #fbbf24;
+  background: linear-gradient(180deg, rgba(251,191,36,.22), rgba(180,110,10,.22));
+  color: #fde68a; font-size: 13px; font-weight: 700;
+}
+.mock-btn.dragon { border-color: #f59e0b; color: #fff7cc; }
+
+.mock-gold {
+  position: fixed; left: 50%; top: 38%;
+  transform: translate(-50%, -50%);
+  z-index: 450; pointer-events: none;
+  text-align: center; white-space: nowrap;
+  animation: mockPop 2.5s ease-out forwards;
+}
+.mock-gold-name { font-size: 14px; color: #fde68a; margin-bottom: 6px; text-shadow: 0 0 8px rgba(251,191,36,.9); }
+.mock-gold-text {
+  font-size: 52px; font-weight: 900; letter-spacing: 3px;
+  background: linear-gradient(180deg, #fffbe6 0%, #fde047 35%, #f59e0b 70%, #b45309 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 14px rgba(251,191,36,.95)) drop-shadow(0 4px 0 rgba(120,60,0,.55));
+}
+@keyframes mockPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-6deg); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(3deg); }
+  30% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(1.05); }
+}
+.mock-spark {
+  position: absolute; left: 50%; top: 50%;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #fde047;
+  box-shadow: 0 0 10px rgba(253,224,71,.95);
+  animation: mockSpark 1.2s ease-out forwards;
+}
+@keyframes mockSpark {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.2); }
+}
+
+/* 奶龙大笑 */
+.mock-dragon {
+  position: fixed; inset: 0; z-index: 450; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(253,224,71,.18), rgba(0,0,0,0) 60%);
+}
+.dragon-scene { position: relative; width: 230px; height: 270px; animation: dragonBob .42s ease-in-out infinite; }
+.dragon-head {
+  position: absolute; top: 46px; left: 22px; width: 186px; height: 152px;
+  background: radial-gradient(circle at 36% 28%, #fff6b8 0%, #ffd84d 45%, #f2b400 100%);
+  border: 4px solid #c98a00;
+  border-radius: 50% 50% 46% 46% / 54% 54% 46% 46%;
+  z-index: 2;
+}
+.dragon-horn {
+  position: absolute; top: 26px; z-index: 1;
+  width: 0; height: 0;
+  border-left: 13px solid transparent; border-right: 13px solid transparent;
+  border-bottom: 32px solid #f2b400;
+}
+.dragon-horn.l { left: 30px; transform: rotate(-18deg); }
+.dragon-horn.r { right: 30px; transform: rotate(18deg); }
+.dragon-body {
+  position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+  width: 150px; height: 86px;
+  background: #ffd84d; border: 4px solid #c98a00;
+  border-radius: 50% 50% 42% 42% / 62% 62% 38% 38%;
+  z-index: 0;
+}
+.dragon-eye {
+  position: absolute; top: 50px; width: 34px; height: 20px;
+  border-top: 6px solid #3a2a00; border-radius: 50%;
+}
+.dragon-eye.l { left: 28px; transform: rotate(-10deg); }
+.dragon-eye.r { right: 28px; transform: rotate(10deg); }
+.dragon-mouth {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  width: 88px; height: 60px; background: #7c1d1d; border: 3px solid #5a1010;
+  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  overflow: hidden; z-index: 3;
+}
+.dragon-tongue {
+  position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
+  width: 54px; height: 32px; background: #ff6b8a; border-radius: 50%;
+}
+.dragon-blush {
+  position: absolute; top: 84px; width: 28px; height: 14px;
+  background: rgba(255,120,120,.55); border-radius: 50%;
+}
+.dragon-blush.l { left: 12px; }
+.dragon-blush.r { right: 12px; }
+.dragon-tear {
+  position: absolute; top: 76px; width: 10px; height: 18px;
+  background: #60a5fa; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  animation: tearDrop .55s linear infinite;
+}
+.dragon-tear.l { left: 14px; }
+.dragon-tear.r { right: 14px; }
+.mock-dragon-name {
+  margin-top: 10px; font-size: 16px; font-weight: 800; color: #fde68a;
+  text-shadow: 0 0 10px rgba(251,191,36,.9);
+}
+@keyframes dragonBob {
+  0%, 100% { transform: translateY(0) rotate(-3deg) scale(1); }
+  25% { transform: translateY(-12px) rotate(4deg) scale(1.04); }
+  50% { transform: translateY(0) rotate(-4deg) scale(1); }
+  75% { transform: translateY(-12px) rotate(3deg) scale(1.04); }
+}
+@keyframes tearDrop {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(26px) scale(.6); }
+}
