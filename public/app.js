@@ -413,6 +413,14 @@ function renderCore() {
     fireworksShown = false;
   }
 
+  // 赢了这一小局才显示嘲讽栏
+  const rr = state.lastResult;
+  const myTeamNow = (state.teamMap && state.teamMap[state.mySeat] !== undefined)
+    ? state.teamMap[state.mySeat] : (state.mySeat % 2);
+  const canMock = state.phase === 'ROUND_END' && rr && myTeamNow === rr.winTeam;
+  $('mockBar').hidden = !canMock;
+  checkMock();
+
   renderHand();
 
   // 轮到你提示
@@ -765,6 +773,72 @@ function playFireworks() {
   requestAnimationFrame(frame);
 }
 
+
+/* ---------------- 小局嘲讽 ---------------- */
+let lastMockAt = 0;
+
+function showGoldMockText(m) {
+  const el = document.createElement('div');
+  el.className = 'mock-gold';
+  el.innerHTML = `<div class="mock-gold-name">${escapeHtml(m.name || '')}</div>
+    <div class="mock-gold-text">${escapeHtml(m.text || '就这啊')}</div>`;
+  for (let i = 0; i < 14; i++) {
+    const sp = document.createElement('i');
+    sp.className = 'mock-spark';
+    sp.style.setProperty('--x', (Math.random() * 340 - 170) + 'px');
+    sp.style.setProperty('--y', (-50 - Math.random() * 130) + 'px');
+    sp.style.animationDelay = (Math.random() * 0.35) + 's';
+    el.appendChild(sp);
+  }
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+function showDragonLaugh(m) {
+  const el = document.createElement('div');
+  el.className = 'mock-dragon';
+  el.innerHTML = `
+    <div class="dragon-scene">
+      <div class="dragon-horn l"></div>
+      <div class="dragon-horn r"></div>
+      <div class="dragon-body"></div>
+      <div class="dragon-head">
+        <div class="dragon-eye l"></div>
+        <div class="dragon-eye r"></div>
+        <div class="dragon-tear l"></div>
+        <div class="dragon-tear r"></div>
+        <div class="dragon-blush l"></div>
+        <div class="dragon-blush r"></div>
+        <div class="dragon-mouth"><div class="dragon-tongue"></div></div>
+      </div>
+    </div>
+    <div class="mock-dragon-name">${escapeHtml(m.name || '')} 奶龙大笑</div>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+function checkMock() {
+  const m = state && state.lastMock;
+  if (!m || m.at === lastMockAt) return;
+  lastMockAt = m.at;
+  if (m.kind === 'dragon') showDragonLaugh(m);
+  else showGoldMockText(m);
+}
+
+// 赢了这一小局：显示嘲讽栏（只有赢的那队能点）
+if (typeof document !== 'undefined' && $('mockBar') && !$('mockBar').dataset.bound) {
+  $('mockBar').dataset.bound = '1';
+  $('mockBar').addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.id === 'btnMockDragon') {
+      send('mock', { kind: 'dragon' });
+    } else if (btn.dataset.text) {
+      send('mock', { kind: 'text', text: btn.dataset.text });
+    }
+  });
+}
+
 /* ---------------- 差 ---------------- */
 let chaTick = null;
 
@@ -794,6 +868,7 @@ $('btnCha').addEventListener('click', () => {
 
 /* ---------------- 快捷语 ---------------- */
 const QUICK_SAYS = [
+  '就这啊',
   '快点啊，我等的花都谢了',
   '天上天下唯我独尊',
   '给你机会你不中用啊',
