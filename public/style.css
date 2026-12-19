@@ -1086,3 +1086,19 @@ html, body {
   50% { opacity: 1; }
 }
 .egg-fly.egg-back { filter: hue-rotate(160deg); }
+
+/* 护盾反弹：小的蓝色「反弹」二字 */
+.bounce-label {
+  position: fixed; z-index: 150;
+  transform: translate(-50%, -50%);
+  color: #38bdf8;
+  font-size: 14px; font-weight: 800; letter-spacing: 1px;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.9), 0 1px 2px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  animation: bounceUp 0.9s ease-out forwards;
+}
+@keyframes bounceUp {
+  0%   { opacity: 0; transform: translate(-50%, -100%) scale(0.6); }
+  20%  { opacity: 1; transform: translate(-50%, -130%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -200%) scale(1); }
+}
