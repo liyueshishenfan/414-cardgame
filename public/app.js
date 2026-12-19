@@ -302,7 +302,7 @@ function renderCore() {
       if (av) {
         av.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (isRageMode() && isOpponentSeat(p.seat)) {
+          if (isRageMode() && p.seat !== state.mySeat) {
             throwEgg(p.seat);
             return;
           }
@@ -1409,6 +1409,10 @@ $('pcEgg').addEventListener('click', () => {
   if (pcSeat >= 0) throwEgg(pcSeat);
   $('profileCard').hidden = true;
 });
+$('pcShield').addEventListener('click', () => {
+  if (pcSeat >= 0) send('shield', { targetSeat: pcSeat });
+  $('profileCard').hidden = true;
+});
 
 document.addEventListener('pointerdown', (e) => {
   const card = $('profileCard');
@@ -1502,28 +1506,47 @@ function showReact(r) {
     return;
   }
 
-  // 扔鸡蛋：从扔的人飞出去，砸中目标后破裂
+  // 扔鸡蛋：从扔的人飞出去，砸中目标后破裂（有护盾则弹回扔蛋的人）
   const from = seatEle(r.from) || target;
   const a = from.getBoundingClientRect();
   const b = target.getBoundingClientRect();
   const x1 = a.left + a.width / 2, y1 = a.top + a.height / 2;
   const x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
 
-  const egg = document.createElement('div');
-  egg.className = 'egg-fly';
-  egg.textContent = '🥚';
-  egg.style.left = x1 + 'px';
-  egg.style.top = y1 + 'px';
-  egg.style.setProperty('--dx', (x2 - x1) + 'px');
-  egg.style.setProperty('--dy', (y2 - y1) + 'px');
-  document.body.appendChild(egg);
+  function flyEgg(fx, fy, tx, ty, cls, onDone) {
+    const egg = document.createElement('div');
+    egg.className = 'egg-fly' + (cls ? ' ' + cls : '');
+    egg.textContent = '🥚';
+    egg.style.left = fx + 'px';
+    egg.style.top = fy + 'px';
+    egg.style.setProperty('--dx', (tx - fx) + 'px');
+    egg.style.setProperty('--dy', (ty - fy) + 'px');
+    document.body.appendChild(egg);
+    setTimeout(() => {
+      egg.remove();
+      if (onDone) onDone();
+    }, 640);
+  }
 
-  setTimeout(() => {
-    egg.remove();
+  if (r.reflected) {
+    // 先飞向被护盾保护的人 → 弹回扔蛋的人
+    flyEgg(x1, y1, x2, y2, '', () => {
+      splatAt(x2, y2);
+      toast('🛡 被护盾弹回去了！', 1600);
+      flyEgg(x2, y2, x1, y1, 'egg-back', () => {
+        splatAt(x1, y1);
+        from.classList && from.classList.add('egg-hit');
+        setTimeout(() => from.classList && from.classList.remove('egg-hit'), 700);
+      });
+    });
+    return;
+  }
+
+  flyEgg(x1, y1, x2, y2, '', () => {
     splatAt(x2, y2);
     target.classList.add('egg-hit');
     setTimeout(() => target.classList.remove('egg-hit'), 700);
-  }, 640);
+  });
 }
 
 function splatAt(x, y) {
@@ -1609,6 +1632,25 @@ function throwEgg(targetSeat) {
     }
   }
 }
+
+/* ---------------- 护盾视觉 ---------------- */
+function refreshShieldFx() {
+  if (!state) return;
+  const now = Date.now();
+  const sh = state.shields || {};
+
+  for (const p of state.players) {
+    if (p.seat === state.mySeat) continue;
+    const el = seatEle(p.seat);
+    if (!el) continue;
+    el.classList.toggle('shielded', !!sh[p.seat] && sh[p.seat] > now);
+  }
+
+  const mine = !!sh[state.mySeat] && sh[state.mySeat] > now;
+  const ov = $('shieldOverlay');
+  if (ov) ov.hidden = !mine;
+}
+setInterval(refreshShieldFx, 250);
 
 /* ---------------- 上牌 ---------------- */
 $('cutRange').addEventListener('input', () => {
