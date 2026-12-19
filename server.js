@@ -355,6 +355,13 @@ wss.on('connection', (ws) => {
         return;
       }
 
+      if (type === 'shield') {
+        const r = room.shield(playerId, data.targetSeat);
+        if (!r.ok) send(ws, 'error', r.msg);
+        broadcast(room);
+        return;
+      }
+
       if (type === 'react') {
         const r2 = room.react(playerId, Number(data.targetSeat), data.kind);
         if (!r2.ok) send(ws, 'error', r2.msg);
