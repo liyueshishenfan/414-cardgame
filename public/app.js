@@ -1585,11 +1585,11 @@ function rageEnd() {
 }
 
 function rageOn() {
-  rageUntil = Date.now() + 10000;
+  rageUntil = Date.now() + 5000;
   if ($('rageOverlay')) $('rageOverlay').hidden = false;
-  toast('🔥 狂暴模式！点对方头像直接扔鸡蛋', 2600);
+  toast('🔥 狂暴模式！5 秒内点对方头像直接扔鸡蛋', 2000);
   if (rageTimer) clearTimeout(rageTimer);
-  rageTimer = setTimeout(rageEnd, 10000);
+  rageTimer = setTimeout(rageEnd, 5000);
 }
 
 function throwEgg(targetSeat) {
@@ -1602,10 +1602,10 @@ function throwEgg(targetSeat) {
     if (!isRageMode()) {
       rageOn();
     } else {
-      // 狂暴期间继续扔，续上时间
-      rageUntil = now + 10000;
+      // 狂暴期间继续扔，续上 5 秒
+      rageUntil = now + 5000;
       if (rageTimer) clearTimeout(rageTimer);
-      rageTimer = setTimeout(rageEnd, 10000);
+      rageTimer = setTimeout(rageEnd, 5000);
     }
   }
 }
