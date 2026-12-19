@@ -9,7 +9,7 @@ const NEXT_SEAT = (seat) => (seat + 1) % 4;
 // 等级序列：3..14 对应 3,4,5,6,7,8,9,10,J,Q,K,A
 const LEVEL_MIN = 3;
 const LEVEL_MAX = 14;
-const CHA_WINDOW = 15000;  // 差的有效窗口：出牌后 15 秒
+const CHA_WINDOW = 20000;  // 差的有效窗口：出牌后 20 秒
 
 function levelName(v) {
   return { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[v] || String(v);
