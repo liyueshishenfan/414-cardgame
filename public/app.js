@@ -781,8 +781,11 @@ function renderWind() {
   const mateP = state.players.find(p => p.seat === mateSeat);
   const mateName = mateP ? mateP.name : '队友';
 
-  $('windTitle').textContent = '给 风';
-  $('windSub').textContent = `${trigger ? trigger.name : '?'} 出完了，风给 ${mateName}；${gw.seats.length} 个对手决定管不管`;
+  const round = gw.round || 1;
+  $('windTitle').textContent = round === 1 ? '给 风 · 第一轮' : '给 风 · 第二轮';
+  $('windSub').textContent = round === 1
+    ? `${trigger ? trigger.name : '?'} 出完了，风给 ${mateName}；先问有没有人差`
+    : `没人差，${gw.seats.length} 个对手决定管不管`;
   $('windTarget').innerHTML = '';
   for (const c of gw.targetCards) $('windTarget').appendChild(makeCard(c, true));
 
@@ -802,16 +805,24 @@ function renderWind() {
   const chosen = !!gw.myChoice;
   $('windChoose').hidden = true;
 
-  // 每次新的给风提醒一下，免得漏看
-  if (gw.endsAt !== lastWindKey) {
-    lastWindKey = gw.endsAt;
-    if (meIn) toast('给风：你可以管，也可以不管', 2200);
-    else if (iAmMate) toast(`风给你（${mateName}），等对手决定`, 2200);
+  // 每次新的给风/新一轮提醒一下，免得漏看
+  const windKey = gw.endsAt + ':' + round;
+  if (windKey !== lastWindKey) {
+    lastWindKey = windKey;
+    if (round === 1) {
+      if (meIn && gw.canChaWind) toast('给风第一轮：有没有差？', 2200);
+      else if (iAmMate) toast(`风给你（${mateName}），先看有没有人差`, 2200);
+    } else {
+      if (meIn) toast('给风第二轮：你可以管，也可以不管', 2200);
+      else if (iAmMate) toast(`风给你（${mateName}），等对手决定`, 2200);
+    }
   }
 
   if (meIn && !chosen) {
     $('windActions').hidden = false;
     $('btnWindCha').hidden = !gw.canChaWind;
+    $('btnWindPass').textContent = round === 1 ? '不差' : '不管';
+    $('btnWindPlay').hidden = round === 1;
     $('btnWindPlay').disabled = selected.size === 0;
     const left = Math.max(0, Math.ceil((gw.endsAt - Date.now()) / 1000));
     $('windTimer').textContent = state.paused ? '暂停中' : left + 's';
