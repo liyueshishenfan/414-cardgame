@@ -302,6 +302,10 @@ function renderCore() {
       if (av) {
         av.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (isRageMode() && isOpponentSeat(p.seat)) {
+            throwEgg(p.seat);
+            return;
+          }
           openProfile(p.seat, av);
         });
       }
@@ -1402,7 +1406,7 @@ $('pcLike').addEventListener('click', () => {
   $('profileCard').hidden = true;
 });
 $('pcEgg').addEventListener('click', () => {
-  if (pcSeat >= 0) send('react', { targetSeat: pcSeat, kind: 'egg' });
+  if (pcSeat >= 0) throwEgg(pcSeat);
   $('profileCard').hidden = true;
 });
 
@@ -1527,13 +1531,83 @@ function splatAt(x, y) {
   s.className = 'egg-splat';
   s.style.left = x + 'px';
   s.style.top = y + 'px';
-  for (let i = 0; i < 6; i++) {
+
+  // 冲击环
+  const ring = document.createElement('div');
+  ring.className = 'egg-ring';
+  s.appendChild(ring);
+
+  // 蛋液飞溅（10 滴）
+  for (let i = 0; i < 10; i++) {
     const d = document.createElement('i');
-    d.style.setProperty('--a', (i * 60) + 'deg');
+    d.className = 'goo';
+    const a = (Math.PI * 2 * i) / 10;
+    const r = 26 + (i % 3) * 12;
+    d.style.setProperty('--tx', Math.round(Math.cos(a) * r) + 'px');
+    d.style.setProperty('--ty', Math.round(Math.sin(a) * r) + 'px');
     s.appendChild(d);
   }
+
+  // 蛋壳碎片
+  for (let i = 0; i < 6; i++) {
+    const sh = document.createElement('i');
+    sh.className = 'shell';
+    const a = (Math.PI * 2 * i) / 6 + Math.random() * 0.5;
+    sh.style.setProperty('--tx', Math.round(Math.cos(a) * (30 + Math.random() * 18)) + 'px');
+    sh.style.setProperty('--ty', Math.round(Math.sin(a) * 22 - 14) + 'px');
+    s.appendChild(sh);
+  }
+
   document.body.appendChild(s);
-  setTimeout(() => s.remove(), 900);
+  setTimeout(() => s.remove(), 950);
+}
+
+/* ---------------- 狂暴模式 ---------------- */
+let eggTimes = [];
+let rageUntil = 0;
+let rageTimer = null;
+
+function isRageMode() {
+  return Date.now() < rageUntil;
+}
+
+function isOpponentSeat(seat) {
+  if (!state) return false;
+  const tm = state.teamMap || {};
+  const mine = tm[state.mySeat] !== undefined ? tm[state.mySeat] : state.mySeat % 2;
+  const his = tm[seat] !== undefined ? tm[seat] : seat % 2;
+  return mine !== his;
+}
+
+function rageEnd() {
+  rageUntil = 0;
+  if ($('rageOverlay')) $('rageOverlay').hidden = true;
+}
+
+function rageOn() {
+  rageUntil = Date.now() + 10000;
+  if ($('rageOverlay')) $('rageOverlay').hidden = false;
+  toast('🔥 狂暴模式！点对方头像直接扔鸡蛋', 2600);
+  if (rageTimer) clearTimeout(rageTimer);
+  rageTimer = setTimeout(rageEnd, 10000);
+}
+
+function throwEgg(targetSeat) {
+  const now = Date.now();
+  eggTimes = eggTimes.filter(t => now - t < 10000);
+  eggTimes.push(now);
+  send('react', { targetSeat, kind: 'egg' });
+
+  if (eggTimes.length >= 5) {
+    if (!isRageMode()) {
+      rageOn();
+    } else {
+      // 狂暴期间继续扔，续上时间
+      rageUntil = now + 10000;
+      if (rageTimer) clearTimeout(rageTimer);
+      rageTimer = setTimeout(rageEnd, 10000);
+    }
+  }
 }
 
 /* ---------------- 上牌 ---------------- */
