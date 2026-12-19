@@ -832,7 +832,7 @@ function checkMock() {
 // 赢了这一小局：显示嘲讽栏（只有赢的那队能点）
 if (typeof document !== 'undefined' && $('mockBar') && !$('mockBar').dataset.bound) {
   $('mockBar').dataset.bound = '1';
-  $('mockBar').addEventListener('click', (e) => {
+  $('mockBar')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.id === 'btnMockDragon') {
@@ -865,7 +865,7 @@ function startChaTick() {
   chaTick = setInterval(updateCha, 200);
 }
 
-$('btnCha').addEventListener('click', () => {
+$('btnCha')?.addEventListener('click', () => {
   $('btnCha').hidden = true;
   send('cha', {});
 });
@@ -944,10 +944,10 @@ function checkChat() {
   showBubble(c.seat, c.text);
 }
 
-$('btnReload').addEventListener('click', () => location.reload());
+$('btnReload')?.addEventListener('click', () => location.reload());
 
-$('btnSay').addEventListener('click', () => { $('chatPanel').hidden = false; });
-$('btnChatClose').addEventListener('click', () => { $('chatPanel').hidden = true; });
+$('btnSay')?.addEventListener('click', () => { $('chatPanel').hidden = false; });
+$('btnChatClose')?.addEventListener('click', () => { $('chatPanel').hidden = true; });
 
 /* ---------------- 组队 ---------------- */
 function renderTeam() {
@@ -997,9 +997,9 @@ function renderTeam() {
   }
 }
 
-$('btnTeamSkip').addEventListener('click', () => send('team', { skip: true }));
+$('btnTeamSkip')?.addEventListener('click', () => send('team', { skip: true }));
 
-$('btnExit').addEventListener('click', () => {
+$('btnExit')?.addEventListener('click', () => {
   if (!confirm('确定退出房间吗？')) return;
   try { sessionStorage.removeItem('card_playerId'); } catch {}
   if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
@@ -1140,15 +1140,15 @@ function startWindTick() {
   }, 300);
 }
 
-$('btnWindPass').addEventListener('click', () => send('wind', { action: 'pass' }));
-$('btnWindCha').addEventListener('click', () => send('wind', { action: 'cha' }));
-$('btnWindPlay').addEventListener('click', () => {
+$('btnWindPass')?.addEventListener('click', () => send('wind', { action: 'pass' }));
+$('btnWindCha')?.addEventListener('click', () => send('wind', { action: 'cha' }));
+$('btnWindPlay')?.addEventListener('click', () => {
   if (selected.size === 0) return;
   send('wind', { action: 'play', cardIds: [...selected], asMap });
 });
-$('btnChooseMe').addEventListener('click', () => send('choose', { choice: 'me' }));
-$('btnChooseNot').addEventListener('click', () => send('choose', { choice: 'not' }));
-$('btnWindClose').addEventListener('click', () => { $('windPanel').hidden = true; });
+$('btnChooseMe')?.addEventListener('click', () => send('choose', { choice: 'me' }));
+$('btnChooseNot')?.addEventListener('click', () => send('choose', { choice: 'not' }));
+$('btnWindClose')?.addEventListener('click', () => { $('windPanel').hidden = true; });
 
 /* ---------------- 立棍声明 ---------------- */
 function renderDeclare() {
@@ -1203,8 +1203,8 @@ function updateDeclareTimer() {
   }
 }
 
-$('btnStick').addEventListener('click', () => { $('declare').hidden = true; send('declare', { want: true }); toast('已申请立棍，等你队友点头', 2200); });
-$('btnNoStick').addEventListener('click', () => { $('declare').hidden = true; send('declare', { want: false }); });
+$('btnStick')?.addEventListener('click', () => { $('declare').hidden = true; send('declare', { want: true }); toast('已申请立棍，等你队友点头', 2200); });
+$('btnNoStick')?.addEventListener('click', () => { $('declare').hidden = true; send('declare', { want: false }); });
 
 /* ---------------- 手牌交互 ---------------- */
 function isPaused() {
@@ -1273,7 +1273,7 @@ function openPicker(card) {
   $('picker').hidden = false;
 }
 
-$('pickerCancel').addEventListener('click', () => {
+$('pickerCancel')?.addEventListener('click', () => {
   $('picker').hidden = true;
   if (pickerTarget) selected.delete(pickerTarget);
   pickerTarget = null;
@@ -1347,28 +1347,28 @@ handEl.addEventListener('pointercancel', endDrag);
 handEl.addEventListener('pointerleave', () => { if (drag && !drag.moved) {} });
 
 /* ---------------- 按钮 ---------------- */
-$('btnPlay').addEventListener('click', () => {
+$('btnPlay')?.addEventListener('click', () => {
   if (!state || selected.size === 0) return;
   $('btnPlay').disabled = true;
   $('btnPlay').textContent = '发送中…';
   send('play', { cardIds: [...selected], asMap });
 });
 
-$('btnPass').addEventListener('click', () => send('pass', {}));
-$('btnNext').addEventListener('click', () => send('nextRound', {}));
+$('btnPass')?.addEventListener('click', () => send('pass', {}));
+$('btnNext')?.addEventListener('click', () => send('nextRound', {}));
 
-$('btnSort').addEventListener('click', () => {
+$('btnSort')?.addEventListener('click', () => {
   if (!state) return;
   handOrder = defaultSort(state.myHand).map(c => c.id);
   renderHand();
   toast('已整理');
 });
 
-$('btnLog').addEventListener('click', () => { $('logPanel').hidden = false; });
-$('btnLogClose').addEventListener('click', () => { $('logPanel').hidden = true; });
+$('btnLog')?.addEventListener('click', () => { $('logPanel').hidden = false; });
+$('btnLogClose')?.addEventListener('click', () => { $('logPanel').hidden = true; });
 
-$('btnRules').addEventListener('click', () => { $('rulesPanel').hidden = false; });
-$('btnRulesClose').addEventListener('click', () => { $('rulesPanel').hidden = true; });
+$('btnRules')?.addEventListener('click', () => { $('rulesPanel').hidden = false; });
+$('btnRulesClose')?.addEventListener('click', () => { $('rulesPanel').hidden = true; });
 
 /* ---------------- 工具 ---------------- */
 function escapeHtml(s) {
@@ -1401,15 +1401,15 @@ function openProfile(seat, anchor) {
   card.style.top = (r.bottom + 8) + 'px';
 }
 
-$('pcLike').addEventListener('click', () => {
+$('pcLike')?.addEventListener('click', () => {
   if (pcSeat >= 0) send('react', { targetSeat: pcSeat, kind: 'like' });
   $('profileCard').hidden = true;
 });
-$('pcEgg').addEventListener('click', () => {
+$('pcEgg')?.addEventListener('click', () => {
   if (pcSeat >= 0) throwEgg(pcSeat);
   $('profileCard').hidden = true;
 });
-$('pcShield').addEventListener('click', () => {
+$('pcShield')?.addEventListener('click', () => {
   if (pcSeat >= 0) send('shield', { targetSeat: pcSeat });
   $('profileCard').hidden = true;
 });
@@ -1663,27 +1663,27 @@ function refreshShieldFx() {
 setInterval(refreshShieldFx, 250);
 
 /* ---------------- 上牌 ---------------- */
-$('cutRange').addEventListener('input', () => {
+$('cutRange')?.addEventListener('input', () => {
   $('cutVal').textContent = '切在第 ' + $('cutRange').value + ' 张';
 });
-$('cutOk').addEventListener('click', () => {
+$('cutOk')?.addEventListener('click', () => {
   $('cutBox').hidden = true;
   const idx = Number($('cutRange').value) || 27;
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cut', data: { index: idx } }));
 });
 
 /* ---------------- 立棍确认 ---------------- */
-$('stickYes').addEventListener('click', () => {
+$('stickYes')?.addEventListener('click', () => {
   $('stickBox').hidden = true;
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'answerStick', data: { agree: true } }));
 });
-$('stickNo').addEventListener('click', () => {
+$('stickNo')?.addEventListener('click', () => {
   $('stickBox').hidden = true;
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'answerStick', data: { agree: false } }));
 });
 
 /* ---------------- 暂停 ---------------- */
-$('btnPause').addEventListener('click', () => {
+$('btnPause')?.addEventListener('click', () => {
   if (!state) return;
   send(state.paused ? 'resume' : 'pause', {});
 });
@@ -1711,16 +1711,16 @@ function backToLogin(msg) {
   if (msg) toast(msg, 3000);
 }
 
-$('btnExit').addEventListener('click', openLeaveBox);
-$('btnExit2').addEventListener('click', openLeaveBox);
+$('btnExit')?.addEventListener('click', openLeaveBox);
+$('btnExit2')?.addEventListener('click', openLeaveBox);
 
-$('leaveNo').addEventListener('click', () => {
+$('leaveNo')?.addEventListener('click', () => {
   // 二次确认阶段点取消 → 退回第一屏
   if (leaveStep === 'confirmDismiss') { openLeaveBox(); return; }
   $('leaveBox').hidden = true;
 });
 
-$('leaveSolo').addEventListener('click', () => {
+$('leaveSolo')?.addEventListener('click', () => {
   $('leaveBox').hidden = true;
   if (ws && ws.readyState === 1) {
     // 先摘掉重连回调，免得服务端关连接时又被自动连回去
@@ -1730,7 +1730,7 @@ $('leaveSolo').addEventListener('click', () => {
   setTimeout(() => backToLogin('你已退出房间，其他人还在里面'), 400);
 });
 
-$('leaveAll').addEventListener('click', () => {
+$('leaveAll')?.addEventListener('click', () => {
   if (leaveStep === 'first') {
     leaveStep = 'confirmDismiss';
     $('leaveTitle').textContent = '确定解散整个房间？';
@@ -1745,7 +1745,7 @@ $('leaveAll').addEventListener('click', () => {
 });
 
 /* ---------------- 登录 ---------------- */
-$('btnJoin').addEventListener('click', () => {
+$('btnJoin')?.addEventListener('click', () => {
   myRoom = ($('inRoom').value || 'main').trim() || 'main';
   myName = ($('inName').value || '').trim() || ('玩家' + Math.floor(Math.random() * 90 + 10));
   myRealName = ($('inReal').value || '').trim() || myName;
@@ -1753,7 +1753,7 @@ $('btnJoin').addEventListener('click', () => {
   connect();
 });
 
-$('inName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
+$('inName')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
 
 (function init() {
   const savedName = localStorage.getItem('card_name');
