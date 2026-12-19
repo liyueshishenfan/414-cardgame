@@ -53,6 +53,7 @@ class Room {
     this.teamResult = null;
     this.lastChat = null;       // 最近一条快捷语
     this.lastReact = null;      // 最近一次点赞/扔鸡蛋
+    this.lastMock = null;       // 最近一次嘲讽（小局赢家）
     this.lastWindFx = null;     // 最近一次「给风送到队友」特效
 
     this.giveWind = null;       // { triggerSeat, lastPlay, choices, endsAt, seats }
@@ -216,6 +217,31 @@ class Room {
 
     this.lastChat = { seat: p.seat, name: p.name, text: t, at: Date.now() };
     this.addLog(`${p.name}：${t}`);
+    this.seq++;
+    return { ok: true };
+  }
+
+  // 小局赢了可以嘲讽（只在结算到下一局之间，且只有赢的那队）
+  mock(playerId, kind, text) {
+    if (this.phase !== 'ROUND_END') return { ok: false, msg: '现在不能嘲讽' };
+    const p = this.getPlayer(playerId);
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    const r = this.lastResult;
+    if (!r) return { ok: false, msg: '还没结算' };
+    if (this.teamOf(p.seat) !== r.winTeam) return { ok: false, msg: '只有赢的那队能嘲讽' };
+
+    const k = kind === 'dragon' ? 'dragon' : 'text';
+    const t = String(text || '').trim().slice(0, 20);
+    if (k === 'text' && !t) return { ok: false, msg: '说点什么吧' };
+
+    this.lastMock = {
+      seat: p.seat,
+      name: p.name,
+      kind: k,
+      text: k === 'text' ? t : '',
+      at: Date.now(),
+    };
+    this.addLog(k === 'dragon' ? `${p.name} 发了个奶龙大笑` : `${p.name}：${t}`);
     this.seq++;
     return { ok: true };
   }
@@ -419,6 +445,7 @@ class Room {
     this.roundNo++;
     this.paused = null;
     this._pausedLeft = null;
+    this.lastMock = null;
     // 发牌（先按上家切的位置重组牌堆）
     let deck = shuffle(createDeck());
     if (this.cutIndex > 0) {
@@ -1610,6 +1637,7 @@ class Room {
       teamResult: this.teamResult,
       lastChat: this.lastChat,
       lastReact: this.lastReact,
+      lastMock: this.lastMock || null,
       lastWindFx: this.lastWindFx,
       cutSeat: this.phase === 'CUT' ? this.cutSeat : null,
       stickRequests: this.stickRequests.map(r => ({ seat: r.seat, name: r.name, mateSeat: r.mateSeat })),
