@@ -18,10 +18,12 @@ let reconnectTimer = null;
 let reconnectCount = 0;
 let lastTurnKey = '';
 let lastChaAt = 0;
+let fireworksShown = false;
 let declareTick = null;
 let drag = null;
 
 const VALUE_TO_LABEL = { 3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A',15:'2' };
+const CHA_WINDOW = 20000;   // 差的有效窗口，和后端保持一致
 
 /* ---------------- 连接 ---------------- */
 function connect() {
@@ -403,6 +405,12 @@ function renderCore() {
   } else if (state.phase === 'GAME_OVER' && state.lastResult) {
     $('centerMsg').textContent =
       `${state.lastResult.winTeam === 0 ? 'A' : 'B'} 队获胜，游戏结束`;
+    if (!fireworksShown) {
+      fireworksShown = true;
+      playFireworks();
+    }
+  } else {
+    fireworksShown = false;
   }
 
   renderHand();
@@ -464,14 +472,12 @@ function renderCore() {
   $('btnSort').hidden = showNext || inWind || inTeam;
   if (showNext || inWind || inTeam) $('btnCha').hidden = true;
 
-  // 有人喊差：全场红闪 + 震动
+  // 有人喊差：黑闪 + 震动
   if (state.lastPlay && state.lastPlay.isCha && state.lastPlayAt && state.lastPlayAt !== lastChaAt) {
     lastChaAt = state.lastPlayAt;
-    const who = state.players.find(p => p.seat === state.lastPlay.seat);
-    const gameEl = $('game');
-    gameEl.classList.add('cha-flash');
-    setTimeout(() => gameEl.classList.remove('cha-flash'), 850);
+    playBlackFlash();
     if (navigator.vibrate) navigator.vibrate([70, 50, 140]);
+    const who = state.players.find(p => p.seat === state.lastPlay.seat);
     if (who) toast(`${who.name} 喊差！谁都不能管`);
   }
 
@@ -552,6 +558,213 @@ function renderLog() {
   }
 }
 
+
+/* ---------------- 特效：黑闪 / 烟花 ---------------- */
+function fxCanvas(id) {
+  const c = document.createElement('canvas');
+  c.id = id;
+  c.className = 'fx-canvas';
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = window.innerWidth, H = window.innerHeight;
+  c.width = W * dpr;
+  c.height = H * dpr;
+  c.style.width = W + 'px';
+  c.style.height = H + 'px';
+  document.body.appendChild(c);
+  const ctx = c.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return { c, ctx, W, H };
+}
+
+// 差：黑闪（黑红色闪电 + 火花）
+function playBlackFlash() {
+  if (document.getElementById('fxBlackFlash')) return;
+  const { c, ctx, W, H } = fxCanvas('fxBlackFlash');
+  const cx = W / 2, cy = H / 2;
+  const t0 = performance.now();
+
+  const bolts = [];
+  for (let i = 0; i < 9; i++) {
+    const ang = (Math.PI * 2 * i) / 9 + (Math.random() - 0.5) * 0.6;
+    bolts.push({
+      ang,
+      len: Math.min(W, H) * (0.36 + Math.random() * 0.3),
+      segs: 6 + Math.floor(Math.random() * 4),
+      jitter: 13 + Math.random() * 10,
+      seed: Math.random() * 100,
+    });
+  }
+
+  const sparks = [];
+  for (let i = 0; i < 70; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 3 + Math.random() * 11;
+    sparks.push({
+      x: cx, y: cy,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      life: 320 + Math.random() * 420,
+      size: 1 + Math.random() * 2.2,
+      red: Math.random() < 0.55,
+    });
+  }
+
+  const gameEl = $('game');
+  if (gameEl) {
+    gameEl.classList.add('fx-shake');
+    setTimeout(() => gameEl.classList.remove('fx-shake'), 520);
+  }
+
+  function frame(now) {
+    const dt = now - t0;
+    ctx.clearRect(0, 0, W, H);
+
+    // 冲击闪光
+    const flash = Math.max(0, 1 - dt / 320);
+    if (flash > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,' + (0.55 * flash) + ')';
+      ctx.fillRect(0, 0, W, H);
+      const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * 0.7);
+      g.addColorStop(0, 'rgba(220,38,38,' + (0.42 * flash) + ')');
+      g.addColorStop(0.45, 'rgba(120,0,0,' + (0.2 * flash) + ')');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 闪电
+    const bp = Math.min(1, dt / 240);
+    for (const b of bolts) {
+      const fade = Math.max(0, 1 - dt / 520);
+      if (fade <= 0) continue;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      for (let i = 1; i <= b.segs; i++) {
+        const f = i / b.segs;
+        const j = Math.sin(b.seed + i * 7.7) * b.jitter;
+        const px = cx + Math.cos(b.ang) * b.len * bp * f + j;
+        const py = cy + Math.sin(b.ang) * b.len * bp * f - j * 0.5;
+        ctx.lineTo(px, py);
+      }
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(5,5,5,' + (0.95 * fade) + ')';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(239,68,68,' + (0.8 * fade) + ')';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    // 火花
+    for (const s of sparks) {
+      if (dt > s.life) continue;
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vy += 0.22;
+      const k = 1 - dt / s.life;
+      ctx.globalAlpha = k;
+      ctx.fillStyle = s.red ? '#ef4444' : '#111';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, Math.max(0.4, s.size * k), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = s.red ? 'rgba(239,68,68,0.5)' : 'rgba(0,0,0,0.5)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - s.vx * 2.2, s.y - s.vy * 2.2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    if (dt < 900) requestAnimationFrame(frame);
+    else c.remove();
+  }
+  requestAnimationFrame(frame);
+}
+
+// 游戏胜利：全场烟花
+function playFireworks() {
+  if (document.getElementById('fxFireworks')) return;
+  const { c, ctx, W, H } = fxCanvas('fxFireworks');
+  const colors = ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#c084fc', '#fb7185', '#ffffff'];
+  const rockets = [];
+  const parts = [];
+  const t0 = performance.now();
+  let nextRocket = 0;
+
+  function boom(x, y) {
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    const n = 34 + Math.floor(Math.random() * 18);
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + Math.random() * 0.35;
+      const sp = 1.6 + Math.random() * 4.6;
+      parts.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 620 + Math.random() * 520,
+        size: 1.2 + Math.random() * 1.8,
+        color: Math.random() < 0.25 ? '#ffffff' : color,
+      });
+    }
+  }
+
+  function frame(now) {
+    const dt = now - t0;
+    // 残影
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillRect(0, 0, W, H);
+
+    // 发射火箭
+    if (now > nextRocket && dt < 4200) {
+      nextRocket = now + 230 + Math.random() * 200;
+      rockets.push({
+        x: W * (0.15 + Math.random() * 0.7),
+        y: H + 10,
+        vy: -(6.5 + Math.random() * 3),
+        targetY: H * (0.18 + Math.random() * 0.3),
+      });
+    }
+
+    // 火箭
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      r.y += r.vy;
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+      if (r.y <= r.targetY) {
+        boom(r.x, r.y);
+        rockets.splice(i, 1);
+      }
+    }
+
+    // 粒子
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.life -= 16;
+      if (p.life <= 0) { parts.splice(i, 1); continue; }
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.045;
+      p.vx *= 0.985;
+      p.vy *= 0.985;
+      const k = Math.max(0, p.life / 900);
+      ctx.globalAlpha = Math.min(1, k + 0.15);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (dt < 5200) requestAnimationFrame(frame);
+    else c.remove();
+  }
+  requestAnimationFrame(frame);
+}
+
 /* ---------------- 差 ---------------- */
 let chaTick = null;
 
@@ -563,7 +776,7 @@ function updateCha() {
     return;
   }
   if (state.paused) { btn.hidden = true; return; }
-  const left = 5000 - (Date.now() - (state.lastPlayAt || 0));
+  const left = CHA_WINDOW - (Date.now() - (state.lastPlayAt || 0));
   if (left <= 0) { btn.hidden = true; return; }
   btn.hidden = false;
   btn.textContent = `差 ${(left / 1000).toFixed(1)}`;
