@@ -1532,7 +1532,7 @@ function showReact(r) {
     // 先飞向被护盾保护的人 → 弹回扔蛋的人
     flyEgg(x1, y1, x2, y2, '', () => {
       splatAt(x2, y2);
-      toast('🛡 被护盾弹回去了！', 1600);
+      showBounceLabel(x2, y2);
       flyEgg(x2, y2, x1, y1, 'egg-back', () => {
         splatAt(x1, y1);
         from.classList && from.classList.add('egg-hit');
@@ -1547,6 +1547,16 @@ function showReact(r) {
     target.classList.add('egg-hit');
     setTimeout(() => target.classList.remove('egg-hit'), 700);
   });
+}
+
+function showBounceLabel(x, y) {
+  const el = document.createElement('div');
+  el.className = 'bounce-label';
+  el.textContent = '反弹';
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 900);
 }
 
 function splatAt(x, y) {
