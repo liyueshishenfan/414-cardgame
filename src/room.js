@@ -1202,6 +1202,11 @@ class Room {
         up = 0;
         note = '特殊局，赢了也不升级';
       }
+      // 开局 3 级：必须在自己场赢才能升级，在别人场赢了不升
+      if (before === 3 && (winStage === null || winStage === undefined) && winTeam !== this.fieldTeam) {
+        up = 0;
+        note = '开局 3 级，在别人场赢了不升级';
+      }
       let target = before + up;
       if (before < 11 && target > 11) target = 11; // 不能跳过 J
       if (target > 14) target = 14;                // 封顶 A
@@ -1312,9 +1317,12 @@ class Room {
     // 打的是特殊段位的场时，对面赢了也不升级
     const specialField = this.stage[this.fieldTeam] != null;
     const oppWin = upTeam !== this.fieldTeam;
+    const initThreeOpp = this.level[upTeam] === 3 && !this.stage[upTeam] && oppWin;
     const r = (specialField && oppWin)
       ? { after: this.level[upTeam], stage: this.stage[upTeam], gameOver: false, note: '特殊局，赢了也不升级' }
-      : this.levelUpStick(upTeam, 4);
+      : initThreeOpp
+        ? { after: this.level[upTeam], stage: this.stage[upTeam], gameOver: false, note: '开局 3 级，在别人场赢了不升级' }
+        : this.levelUpStick(upTeam, 4);
     const before = this.level[upTeam];
     const after = r.after;
     this.level[upTeam] = after;
