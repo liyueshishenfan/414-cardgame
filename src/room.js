@@ -819,6 +819,26 @@ class Room {
   }
 
   // ---------- 给风 ----------
+  armGwTimer(ms) {
+    if (this.gwTimer) clearTimeout(this.gwTimer);
+    this.gwTimer = setTimeout(() => {
+      this.gwTimer = null;
+      this.finishGiveWind();
+      if (typeof this._afterTimer === 'function') this._afterTimer();
+    }, ms);
+  }
+
+  // 这个座位能不能对给风的目标牌用差
+  canChaWindSeat(seat) {
+    const lp = this.giveWind && this.giveWind.lastPlay;
+    if (!lp || !lp.cards || lp.cards.length !== 1) return false;
+    const c0 = lp.cards[0];
+    const v = c0.joker ? c0.as : c0.value;
+    if (!v || v === this.currentLevel) return false;
+    const p = this.getBySeat(seat);
+    return !!p && p.hand.filter(c => !c.joker && c.value === v).length >= 2;
+  }
+
   startGiveWind(triggerSeat) {
     const activeSeats = [0, 1, 2, 3].filter(
       s => !this.finishOrder.includes(s) && !this.outSeats.has(s)
@@ -839,12 +859,28 @@ class Room {
       lastPlay: this.lastPlay,
       choices: {},
       seats: oppSeats,          // 只有对手要做选择，队友默认接风
+      round: 1,                 // 第一轮问差，第二轮问管不管
       endsAt: Date.now() + 15000,
     };
     this.lastReveal = null;
-    this.addLog(`${trigger.name} 出完了：${mate ? mate.name : '队友'} 接风，${oppSeats.length} 个对手决定管不管`);
-    if (this.gwTimer) clearTimeout(this.gwTimer);
-    this.gwTimer = setTimeout(() => this.finishGiveWind(), 15000);
+
+    // 第一轮：看有没有对手能差；没人能差就直接跳去第二轮
+    const canChaSeats = oppSeats.filter(s => this.canChaWindSeat(s));
+    if (canChaSeats.length === 0) {
+      this.giveWind.round = 2;
+    } else {
+      // 不能差的人第一轮自动算「不差」，不打扰
+      for (const s of oppSeats) {
+        if (!canChaSeats.includes(s)) this.giveWind.choices[s] = { action: 'pass' };
+      }
+    }
+
+    if (this.giveWind.round === 1) {
+      this.addLog(`${trigger.name} 出完了：${mate ? mate.name : '队友'} 接风，第一轮先问有没有人差`);
+    } else {
+      this.addLog(`${trigger.name} 出完了：${mate ? mate.name : '队友'} 接风，${oppSeats.length} 个对手决定管不管`);
+    }
+    this.armGwTimer(15000);
     return true;
   }
 
@@ -857,49 +893,62 @@ class Room {
     if (this.giveWind.choices[p.seat]) return { ok: false, msg: '你已经选过了' };
 
     const mateSeat = this.mateOf(this.giveWind.triggerSeat);
+    const round = this.giveWind.round || 1;
 
-    if (action === 'pass') {
-      this.giveWind.choices[p.seat] = { action: 'pass' };
-    } else if (action === 'play') {
-      if (!cardIds || !cardIds.length) return { ok: false, msg: '请选择要出的牌' };
-      const cards = [];
-      for (const cid of cardIds) {
-        const idx = p.hand.findIndex(c => c.id === cid);
-        if (idx < 0) return { ok: false, msg: '牌不在手上' };
-        cards.push(p.hand[idx]);
+    if (round === 1) {
+      // 第一轮只问「差不差」
+      if (action === 'pass') {
+        this.giveWind.choices[p.seat] = { action: 'pass' };
+      } else if (action === 'cha') {
+        if (p.seat === mateSeat) return { ok: false, msg: '队友不需要差' };
+        const target = this.giveWind.lastPlay;
+        if (!target || target.cards.length !== 1) return { ok: false, msg: '对象不是单张，不能差' };
+        const c0 = target.cards[0];
+        const v = c0.joker ? c0.as : c0.value;
+        if (!v || v === this.currentLevel) return { ok: false, msg: '等级牌不能差' };
+        const pair = p.hand.filter(c => !c.joker && c.value === v);
+        if (pair.length < 2) return { ok: false, msg: '你没有同点数的两张天然牌' };
+        this.giveWind.choices[p.seat] = {
+          action: 'cha',
+          cards: [pair[0], pair[1]].map(c => ({ ...c })),
+        };
+      } else {
+        return { ok: false, msg: '第一轮只问差不差' };
       }
-      for (const c of cards) {
-        if (c.joker) {
-          const as = asMap && asMap[c.id];
-          if (!as || as < 3 || as > 15) return { ok: false, msg: '配牌需要指定变成哪张牌' };
-          c.as = as;
-        }
-      }
-      const play = analyze(cards, this.currentLevel);
-      if (!play) return { ok: false, msg: '这不是合法牌型' };
-      if (!canBeat(play, this.giveWind.lastPlay.play)) {
-        return { ok: false, msg: '管不上他最后出的那张牌' };
-      }
-      this.giveWind.choices[p.seat] = {
-        action: 'play',
-        cards: cards.map(c => ({ ...c })),
-        play,
-      };
-    } else if (action === 'cha') {
-      if (p.seat === mateSeat) return { ok: false, msg: '队友不需要差' };
-      const target = this.giveWind.lastPlay;
-      if (!target || target.cards.length !== 1) return { ok: false, msg: '对象不是单张，不能差' };
-      const c0 = target.cards[0];
-      const v = c0.joker ? c0.as : c0.value;
-      if (!v || v === this.currentLevel) return { ok: false, msg: '等级牌不能差' };
-      const pair = p.hand.filter(c => !c.joker && c.value === v);
-      if (pair.length < 2) return { ok: false, msg: '你没有同点数的两张天然牌' };
-      this.giveWind.choices[p.seat] = {
-        action: 'cha',
-        cards: [pair[0], pair[1]].map(c => ({ ...c })),
-      };
     } else {
-      return { ok: false, msg: '未知操作' };
+      // 第二轮：管还是不管
+      if (action === 'pass') {
+        this.giveWind.choices[p.seat] = { action: 'pass' };
+      } else if (action === 'play') {
+        if (!cardIds || !cardIds.length) return { ok: false, msg: '请选择要出的牌' };
+        const cards = [];
+        for (const cid of cardIds) {
+          const idx = p.hand.findIndex(c => c.id === cid);
+          if (idx < 0) return { ok: false, msg: '牌不在手上' };
+          cards.push(p.hand[idx]);
+        }
+        for (const c of cards) {
+          if (c.joker) {
+            const as = asMap && asMap[c.id];
+            if (!as || as < 3 || as > 15) return { ok: false, msg: '配牌需要指定变成哪张牌' };
+            c.as = as;
+          }
+        }
+        const play = analyze(cards, this.currentLevel);
+        if (!play) return { ok: false, msg: '这不是合法牌型' };
+        if (!canBeat(play, this.giveWind.lastPlay.play)) {
+          return { ok: false, msg: '管不上他最后出的那张牌' };
+        }
+        this.giveWind.choices[p.seat] = {
+          action: 'play',
+          cards: cards.map(c => ({ ...c })),
+          play,
+        };
+      } else if (action === 'cha') {
+        return { ok: false, msg: '差已经在第一轮问过了' };
+      } else {
+        return { ok: false, msg: '未知操作' };
+      }
     }
 
     this.seq++;
@@ -918,6 +967,32 @@ class Room {
       if (!choices[s]) choices[s] = { action: 'pass' };
     }
     const mate = this.getBySeat(mateSeat);
+
+    // 第一轮：只问差不差。有人差就直接打出，风给他，第二轮取消；没人差错进第二轮
+    if ((this.giveWind.round || 1) === 1) {
+      const chaSeat = seats.find(s => choices[s] && choices[s].action === 'cha');
+      if (chaSeat) {
+        const cp = this.getBySeat(chaSeat);
+        this.lastReveal = {
+          triggerSeat,
+          mateSeat,
+          at: Date.now(),
+          items: [{ seat: chaSeat, name: cp ? cp.name : '?', isMate: false, action: 'cha', text: '差！' }],
+          result: `${cp ? cp.name : '对手'} 用差抢风，风给他`,
+        };
+        this.addLog(`给风结果：${this.lastReveal.result}`);
+        this.executeWindCha(chaSeat);
+        return;
+      }
+      const gw = this.giveWind;
+      gw.round = 2;
+      gw.choices = {};
+      gw.endsAt = Date.now() + 15000;
+      this.addLog('没人差，进入第二轮：对手决定管不管');
+      this.seq++;
+      this.armGwTimer(15000);
+      return;
+    }
 
     const reveal = {
       triggerSeat,
@@ -1442,7 +1517,7 @@ class Room {
     if (this.phase === 'GIVE_WIND' && this.giveWind) {
       const ms = left.gw != null ? left.gw : 15000;
       this.giveWind.endsAt = Date.now() + ms;
-      this.gwTimer = setTimeout(() => this.finishGiveWind(), ms);
+      this.armGwTimer(ms);
     }
     if (this.phase === 'DECLARE') {
       const ms = left.declare != null ? left.declare : 60000;
@@ -1505,7 +1580,7 @@ class Room {
     if (this.giveWind && seat >= 0) {
       const gw = this.giveWind;
       const mateSeat = this.mateOf(gw.triggerSeat);
-      if (seat !== mateSeat && gw.seats.includes(seat) && !gw.choices[seat]) {
+      if ((gw.round || 1) === 1 && seat !== mateSeat && gw.seats.includes(seat) && !gw.choices[seat]) {
         const lp = gw.lastPlay;
         if (lp && lp.cards.length === 1) {
           const c0 = lp.cards[0];
@@ -1570,6 +1645,7 @@ class Room {
         ? {
             triggerSeat: this.giveWind.triggerSeat,
             mateSeat: this.giveWind.mateSeat,
+            round: this.giveWind.round || 1,
             seats: this.giveWind.seats,
             submitted: Object.keys(this.giveWind.choices).map(Number),
             myChoice: this.giveWind.choices[seat] ? this.giveWind.choices[seat].action : null,
