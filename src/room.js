@@ -54,6 +54,8 @@ class Room {
     this.lastChat = null;       // 最近一条快捷语
     this.lastReact = null;      // 最近一次点赞/扔鸡蛋
     this.lastMock = null;       // 最近一次嘲讽（小局赢家）
+    this.shields = {};          // seat -> 护盾到期时间戳
+    this.shieldCd = {};         // playerId -> 护盾冷却到期时间戳
     this.lastWindFx = null;     // 最近一次「给风送到队友」特效
 
     this.giveWind = null;       // { triggerSeat, lastPlay, choices, endsAt, seats }
@@ -246,6 +248,26 @@ class Room {
     return { ok: true };
   }
 
+  // 护盾：给他人加 5 秒保护，期间受到的鸡蛋全部反弹；自己冷却 7 秒
+  shield(playerId, targetSeat) {
+    const p = this.getPlayer(playerId);
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    const t = this.getBySeat(Number(targetSeat));
+    if (!t) return { ok: false, msg: '对方不在' };
+    if (t.seat === p.seat) return { ok: false, msg: '不能给自己加护盾' };
+
+    const now = Date.now();
+    if (this.shieldCd[p.id] && this.shieldCd[p.id] > now) {
+      const left = Math.ceil((this.shieldCd[p.id] - now) / 1000);
+      return { ok: false, msg: `护盾冷却中，还有 ${left} 秒` };
+    }
+
+    this.shields[t.seat] = now + 5000;
+    this.shieldCd[p.id] = now + 7000;
+    this.seq++;
+    return { ok: true };
+  }
+
   react(playerId, targetSeat, type) {
     const p = this.getPlayer(playerId);
     if (!p) return { ok: false, msg: '玩家不存在' };
@@ -254,14 +276,28 @@ class Room {
     if (p.seat === targetSeat) return { ok: false, msg: '不能对自己' };
 
     const kind = type === 'egg' ? 'egg' : 'like';
+    const now = Date.now();
+    let toSeat = targetSeat;
+    let toName = t.name;
+    let reflected = false;
+
+    // 护盾生效期间：鸡蛋反弹回扔的人
+    if (kind === 'egg' && this.shields[t.seat] && this.shields[t.seat] > now) {
+      reflected = true;
+      toSeat = p.seat;
+      toName = p.name;
+    }
+
     this.lastReact = {
       from: p.seat, fromName: p.name,
       to: targetSeat, toName: t.name,
-      type: kind, at: Date.now(),
+      type: kind, at: now,
+      reflected,
+      bounceTo: reflected ? p.seat : null,
     };
     // 扔鸡蛋、点赞只做特效，不写进牌局记录
     this.seq++;
-    return { ok: true };
+    return { ok: true, reflected };
   }
 
   teamNames(teamId) {
@@ -446,6 +482,7 @@ class Room {
     this.paused = null;
     this._pausedLeft = null;
     this.lastMock = null;
+    this.shields = {};
     // 发牌（先按上家切的位置重组牌堆）
     let deck = shuffle(createDeck());
     if (this.cutIndex > 0) {
@@ -1637,6 +1674,15 @@ class Room {
       teamResult: this.teamResult,
       lastChat: this.lastChat,
       lastReact: this.lastReact,
+      shields: (() => {
+        const now2 = Date.now();
+        const out = {};
+        for (const k of Object.keys(this.shields || {})) {
+          if (this.shields[k] > now2) out[k] = this.shields[k];
+        }
+        return out;
+      })(),
+      shieldCd: (this.shieldCd && this.shieldCd[playerId] > Date.now()) ? this.shieldCd[playerId] : 0,
       lastMock: this.lastMock || null,
       lastWindFx: this.lastWindFx,
       cutSeat: this.phase === 'CUT' ? this.cutSeat : null,
