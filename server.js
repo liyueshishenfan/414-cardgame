@@ -431,6 +431,13 @@ wss.on('connection', (ws) => {
         return;
       }
 
+      if (type === 'mock') {
+        const r = room.mock(playerId, data.kind, data.text);
+        if (!r.ok) send(ws, 'error', r.msg);
+        broadcast(room);
+        return;
+      }
+
       if (type === 'chat') {
         const r = room.say(playerId, data.text);
         if (!r.ok) send(ws, 'error', r.msg);
